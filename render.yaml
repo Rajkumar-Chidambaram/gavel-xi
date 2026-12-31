@@ -1,0 +1,10 @@
+# Lets Render set everything up for you: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: gavel-xi
+    runtime: node
+    plan: free
+    region: singapore # closest Render region to India
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz

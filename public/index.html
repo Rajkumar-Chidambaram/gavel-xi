@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2b24">
+<title>Gavel XI: cricket auction with friends</title>
+<meta name="description" content="Bid for cricketers live with your friends. Best XI wins.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23c8322b'/><path d='M12 2q6 14 0 28M20 2q-6 14 0 28' stroke='%23fff' stroke-width='1.6' fill='none' stroke-dasharray='2 2'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --felt:#0d2b24; --felt2:#143a31; --felt3:#1d4a3f; --line:#2c5c50;
+  --chalk:#eef4ee; --dim:#a3bdb2; --card:#f4f6f1; --ink:#12231e; --ink2:#53655e;
+  --ball:#c8322b; --ball2:#a32520; --good:#7fd6a4;
+  --disp:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{background:var(--felt);color:var(--chalk);font:16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+body{min-height:100dvh;touch-action:manipulation}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-family:var(--disp);font-weight:900;line-height:.95}
+.num{font-variant-numeric:tabular-nums}
+h2{font-size:26px;margin:28px 0 12px}
+.muted{color:var(--dim)} .small{font-size:14px}
+.btn{display:block;width:100%;min-height:52px;padding:12px 18px;border-radius:10px;font-weight:700;background:var(--felt3);text-align:center}
+.btn.main{background:var(--ball)} .btn.main:active{background:var(--ball2)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px} .row>*{flex:1}
+label{display:block;font-weight:600;margin:20px 0 8px}
+input,select{width:100%;min-height:50px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--felt2)}
+input::placeholder{color:var(--dim)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+
+/* home */
+#home h1{font-size:clamp(56px,18vw,88px);margin:12px 0 10px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:10px;background:var(--felt2);border:2px solid transparent;text-align:left;font-size:15px;font-weight:600;line-height:1.15}
+.pick[aria-pressed=true]{border-color:var(--c);background:var(--felt3)}
+.pick:disabled{opacity:.35;text-decoration:line-through}
+
+/* lobby */
+.code{font-size:84px;letter-spacing:.06em;margin:4px 0 12px}
+.list{list-style:none;padding:0}
+.list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .grow{flex:1;min-width:0}
+.list b{display:block;line-height:1.2} .off{opacity:.5}
+.x{min-width:44px;min-height:44px;color:var(--dim);font-size:14px;text-decoration:underline}
+
+/* auction */
+#live .wrap{padding-top:12px;padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--dim)}
+.lot{background:var(--card);color:var(--ink);border-radius:14px;overflow:hidden;position:relative}
+.lot .in{padding:16px 18px 18px}
+.lot .meta{display:flex;justify-content:space-between;font-weight:600;font-size:14px;color:var(--ink2)}
+.lot h2{font-size:clamp(40px,12.5vw,58px);margin:10px 0 12px;overflow-wrap:anywhere}
+.lot .facts{display:flex;gap:18px;font-size:14px;color:var(--ink2)}
+.lot .facts b{display:block;font:900 26px/1 var(--disp);color:var(--ink)}
+.clock{height:10px;background:#d5ddd6}
+.clock i{display:block;height:100%;width:100%;background:var(--ink);transform-origin:left}
+.clock.hot i{background:var(--ball)}
+.bidline{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:14px 18px;background:var(--c,#dfe6df);color:var(--on,var(--ink));min-height:84px}
+.bidline .num{font-size:46px;white-space:nowrap} .bidline .who{font-weight:700;line-height:1.2} .bidline .secs{font-size:46px;min-width:1.2em;text-align:right}
+.stamp{position:absolute;right:14px;top:46px;border:4px solid var(--ball);color:var(--ball);background:var(--card);font:900 38px/1 var(--disp);padding:6px 12px;border-radius:8px;transform:rotate(-8deg);animation:stamp .22s ease-out}
+@keyframes stamp{from{transform:rotate(-8deg) scale(2.2);opacity:0}}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--felt2);border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar>div{max-width:528px;margin:0 auto}
+.purse{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);margin-bottom:8px}
+.purse b{color:var(--chalk)}
+#bid:disabled{opacity:1;background:var(--felt3);color:var(--dim)}
+#bid{min-height:62px;font:900 30px/1 var(--disp)}
+#bar .row{margin-top:8px} #bar .row .btn{min-height:46px;padding:8px}
+.tabs{display:flex;gap:4px;margin:18px 0 4px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;min-height:46px;font-weight:600;color:var(--dim);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--chalk);border-color:var(--ball)}
+.right{text-align:right;white-space:nowrap} .right b{font:700 22px/1 var(--disp)}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} summary b{display:block;line-height:1.2}
+.sq{padding:0 0 12px 24px;list-style:none;font-size:15px} .sq li{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.sq .bench{color:var(--dim)}
+.hosttools{margin-top:24px}
+
+/* results */
+#drum{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--felt);z-index:5;font:900 clamp(44px,13vw,80px)/1 var(--disp);padding:20px}
+.champ{margin:0 -16px;padding:34px 20px 30px;background:var(--c);color:var(--on);text-align:center}
+.champ h1{font-size:clamp(62px,20vw,104px);margin:8px 0;overflow-wrap:anywhere}
+.champ p{font-weight:600}
+.champ .num{font-size:40px;margin-top:14px}
+.rank{font:900 30px/1 var(--disp);width:26px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:#fff;color:var(--ink);padding:12px 18px;border-radius:10px;font-weight:600;z-index:9}
+#net{position:fixed;top:0;left:0;right:0;background:var(--ball);text-align:center;font-weight:600;font-size:14px;padding:6px;z-index:8}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="net" role="status" hidden>Reconnecting…</div>
+<div id="toast" role="alert" hidden></div>
+
+<main id="home" hidden><div class="wrap">
+  <h1>Gavel XI</h1>
+  <p class="muted" id="intro">Bid for cricketers live with your friends. When the hammer falls on the last lot, the best XI wins.</p>
+  <label for="name">Your name</label>
+  <input id="name" maxlength="16" autocomplete="nickname" placeholder="What friends call you">
+  <label id="pickLabel">Your team</label>
+  <div class="picks" id="picks" role="group" aria-labelledby="pickLabel"></div>
+  <div id="newBox" style="margin-top:24px"><button class="btn main" id="create">Create a room</button></div>
+  <label for="code" id="codeLabel">Have a room code?</label>
+  <div class="row"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"><button class="btn" id="join">Join room</button></div>
+  <p class="muted small" style="margin-top:28px">Fan-made game for friends. Not linked to any league, board or team. Ratings and prices are made up for play. No real money.</p>
+</div></main>
+
+<main id="lobby" hidden><div class="wrap">
+  <p class="muted">Room code</p>
+  <div class="num code" id="lcode"></div>
+  <div class="row"><button class="btn main" id="invite">Invite friends</button><button class="btn" id="copy">Copy link</button></div>
+  <h2>Teams <span id="lcount"></span></h2>
+  <ul class="list" id="lteams"></ul>
+  <div id="hostBox">
+    <button class="btn" id="bot" style="margin-top:14px">Add a bot</button>
+    <h2>Settings</h2>
+    <div class="row">
+      <div><label for="s-timer" style="margin-top:0">Bid timer</label><select id="s-timer" data-k="timer"><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option></select></div>
+      <div><label for="s-pool" style="margin-top:0">Auction length</label><select id="s-pool" data-k="pool"><option value="quick">Quick</option><option value="full">Full</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="s-purse">Purse</label><select id="s-purse" data-k="purse"><option value="8000">₹80 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></div>
+      <div><label for="s-squadMax">Max squad</label><select id="s-squadMax" data-k="squadMax"><option value="11">11</option><option value="15">15</option><option value="18">18</option></select></div>
+    </div>
+    <button class="btn main" id="start" style="margin-top:24px">Start the auction</button>
+  </div>
+  <p id="waitBox" class="muted" style="margin-top:20px">Waiting for the host to start.</p>
+  <h2>How you win</h2>
+  <p>Your score is the total rating of your best XI. The highest score wins, and a tie goes to whoever has more money left.</p>
+  <p style="margin-top:10px">The XI needs a wicketkeeper and at least 5 bowlers or all-rounders, with at most 4 overseas players and 7 bowlers. A place you can't fill scores zero.</p>
+  <button class="x leave" style="margin-top:20px">Leave room</button>
+</div></main>
+
+<main id="live" hidden><div class="wrap">
+  <div class="top"><span id="tcode"></span><span id="tleft"></span></div>
+  <section class="lot" aria-live="off">
+    <div class="in">
+      <div class="meta"><span id="lotNo"></span><span id="lotOs"></span></div>
+      <h2 id="lotName"></h2>
+      <div class="facts"><span>Role<b id="lotRole"></b></span><span>Rating<b id="lotRating"></b></span><span>Base price<b id="lotBase"></b></span></div>
+    </div>
+    <div class="stamp" id="stamp" hidden></div>
+    <div class="clock" id="clock"><i></i></div>
+    <div class="bidline" id="bidline"><div><div class="who" id="who"></div><div class="num" id="amt"></div></div><div class="num secs" id="secs"></div></div>
+  </section>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="teams" aria-selected="true">Standings</button>
+    <button role="tab" data-tab="squad" aria-selected="false">My squad</button>
+    <button role="tab" data-tab="log" aria-selected="false">Sold</button>
+  </div>
+  <div id="panel" role="tabpanel"></div>
+  <div class="hosttools row" id="hostTools"><button class="btn" id="pause">Pause</button><button class="btn" id="finish">End auction</button></div>
+</div>
+<div class="bar" id="bar"><div>
+  <div class="purse"><span>Purse <b id="purse"></b></span><span>Squad <b id="count"></b></span><span>Max bid <b id="max"></b></span></div>
+  <button class="btn main" id="bid"></button>
+  <div class="row"><button class="btn" id="jump"></button><button class="btn" id="pass">Pass</button></div>
+</div></div></main>
+
+<main id="done" hidden><div class="wrap" style="padding-top:0">
+  <section class="champ" id="champ"></section>
+  <div class="row" style="margin-top:16px"><button class="btn main" id="share">Share result</button><button class="btn" id="again">Play again</button></div>
+  <p class="muted small" id="againWait" style="margin-top:10px">The host can start another round.</p>
+  <h2>Final standings</h2><div id="table"></div>
+  <h2>Deals of the night</h2><ul class="list" id="deals"></ul>
+  <button class="x leave" style="margin-top:20px">Leave room</button>
+</div></main>
+<div id="drum" hidden>And the winner is…</div>
+<canvas id="fx" hidden></canvas>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cr = (l) => l < 100 ? `₹${l} L` : `₹${(l / 100).toFixed(2).replace(/\.?0+$/, '')} Cr`;
+const ROLE = { BAT: 'Batter', WK: 'Keeper', AR: 'All-rounder', BOWL: 'Bowler' };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('gavel-' + k)); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem('gavel-' + k) : localStorage.setItem('gavel-' + k, JSON.stringify(v)); } catch {} },
+};
+let P = [], T = {}, S = null, me = null, team = null, taken = [], tab = 'teams', skew = 0, prev = null, revealed = false;
+const socket = io({ autoConnect: false });
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
+function send(ev, data = {}) {
+  return new Promise((res) => {
+    if (!socket.connected) { toast('No connection. Reconnecting…'); return res({ ok: false }); }
+    socket.timeout(6000).emit(ev, data, (err, r) => { if (err) r = { ok: false, error: 'No reply from the server. Try again.' }; if (!r.ok) toast(r.error); res(r); });
+  });
+}
+const onCol = (hex) => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) > 125 ? '#12231e' : '#fff'; };
+const mine = () => S.teams.find((t) => t.key === me);
+const byKey = (k) => S.teams.find((t) => t.key === k);
+function show(id) { for (const s of ['home', 'lobby', 'live', 'done']) $(s).hidden = s !== id; if (show.at !== id) { scrollTo(0, 0); show.at = id; } }
+const inviteUrl = () => `${location.origin}/?room=${S.code}`;
+
+/* ---------- home ---------- */
+function renderPicks() {
+  $('picks').innerHTML = Object.entries(T).map(([k, t]) => `<button class="pick" data-k="${k}" style="--c:${t.color}" aria-pressed="${team === k}" ${taken.includes(k) ? 'disabled' : ''}><i class="dot"></i>${esc(t.name)}</button>`).join('');
+}
+$('picks').onclick = (e) => { const b = e.target.closest('.pick'); if (b) { team = b.dataset.k; renderPicks(); } };
+async function peek() {
+  const code = $('code').value.trim().toUpperCase();
+  if (code.length !== 4) { taken = []; return renderPicks(); }
+  const r = await send('peek', { code });
+  taken = r.ok ? r.taken : [];
+  if (taken.includes(team)) team = null;
+  renderPicks();
+}
+$('code').oninput = peek;
+function ready() {
+  if (!$('name').value.trim()) { toast('Type your name first.'); $('name').focus(); return false; }
+  if (!team) { toast('Pick a team.'); return false; }
+  store.set('name', $('name').value.trim());
+  return true;
+}
+function seated(r) { if (!r.ok) return; me = r.me; store.set('seat', { code: r.code, token: r.token }); history.replaceState(null, '', '/?room=' + r.code); if (S) render(); }
+$('create').onclick = async () => { if (ready()) seated(await send('create', { name: $('name').value, team })); };
+$('join').onclick = async () => {
+  if ($('code').value.trim().length !== 4) return toast('Type the 4-letter room code.');
+  if (ready()) { const r = await send('join', { code: $('code').value, name: $('name').value, team }); r.ok ? seated(r) : peek(); }
+};
+function goHome() {
+  S = null; me = null; prev = null; revealed = false; store.set('seat', null); endFx();
+  history.replaceState(null, '', '/'); $('code').value = ''; taken = []; renderPicks(); homeMode(); show('home');
+}
+function homeMode() {
+  // Arriving by invite link: joining is the only thing to do.
+  const invited = !!new URLSearchParams(location.search).get('room');
+  $('newBox').hidden = invited;
+  $('codeLabel').textContent = invited ? 'Room code' : 'Have a room code?';
+  $('join').classList.toggle('main', invited);
+}
+document.querySelectorAll('.leave').forEach((b) => { b.onclick = async () => { await send('leave'); goHome(); }; });
+
+/* ---------- lobby ---------- */
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
+async function share(text, url) {
+  if (navigator.share) { try { await navigator.share(url ? { text, url } : { text }); } catch {} return; }
+  open('https://wa.me/?text=' + encodeURIComponent(url ? `${text} ${url}` : text), '_blank', 'noopener');
+}
+$('invite').onclick = () => share(`Join my cricket auction on Gavel XI. Room code ${S.code}:`, inviteUrl());
+$('copy').onclick = () => copy(inviteUrl(), 'Link copied');
+$('bot').onclick = () => send('addBot');
+$('start').onclick = () => send('start');
+document.querySelectorAll('select[data-k]').forEach((s) => { s.onchange = () => send('settings', { [s.dataset.k]: s.dataset.k === 'pool' ? s.value : Number(s.value) }); });
+$('lteams').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) send('remove', { team: b.dataset.rm }); };
+function renderLobby() {
+  const host = S.host === me;
+  $('lcode').textContent = S.code;
+  $('lcount').textContent = `${S.teams.length} of 10`;
+  $('lteams').innerHTML = S.teams.map((t) => `<li class="${t.connected ? '' : 'off'}" style="--c:${T[t.key].color}"><i class="dot"></i><span class="grow"><b>${esc(T[t.key].name)}</b><span class="muted small">${esc(t.owner)}${t.key === me ? ' (you)' : ''}${t.key === S.host ? ', host' : ''}${t.connected ? '' : ', offline'}</span></span>${host && t.key !== me ? `<button class="x" data-rm="${t.key}">Remove</button>` : ''}</li>`).join('');
+  $('hostBox').hidden = !host; $('waitBox').hidden = host;
+  $('start').disabled = S.teams.length < 2;
+  $('start').textContent = S.teams.length < 2 ? 'Need 2 teams to start' : 'Start the auction';
+  document.querySelectorAll('select[data-k]').forEach((s) => { s.value = S.settings[s.dataset.k]; });
+}
+
+/* ---------- auction ---------- */
+// The amount is fixed when the finger goes down, so a bid arriving mid-tap can't raise your price.
+let armed = null;
+for (const id of ['bid', 'jump']) {
+  $(id).onpointerdown = () => { armed = { amount: Number($(id).dataset.a), lot: S.lotNo }; };
+  $(id).onclick = () => { const a = armed || { amount: Number($(id).dataset.a), lot: S.lotNo }; armed = null; send('bid', a); };
+}
+$('pass').onclick = () => send('pass', { lot: S.lotNo });
+$('pause').onclick = () => send(S.paused ? 'resume' : 'pause');
+let sure = 0;
+$('finish').onclick = () => {
+  if (Date.now() - sure < 4000) { sure = 0; $('finish').textContent = 'End auction'; return send('finish'); }
+  sure = Date.now(); $('finish').textContent = 'Tap again to end'; setTimeout(() => { $('finish').textContent = 'End auction'; }, 4000);
+};
+document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b)); renderPanel(); };
+
+function squadHtml(t) {
+  if (!t.squad.length) return '<li class="muted">Nobody yet</li>';
+  const xi = new Set(t.xi);
+  return [...t.squad].sort((a, b) => xi.has(b.id) - xi.has(a.id) || P[b.id].rating - P[a.id].rating)
+    .map((s) => `<li class="${xi.has(s.id) ? '' : 'bench'}"><span>${esc(P[s.id].name)} <span class="muted small">${ROLE[P[s.id].role]}${P[s.id].os ? ', overseas' : ''}${xi.has(s.id) ? '' : ', bench'}</span></span><span class="right">${P[s.id].rating} · ${cr(s.price)}</span></li>`).join('');
+}
+function renderPanel() {
+  const el = $('panel');
+  if (tab === 'teams') {
+    const open = new Set([...el.querySelectorAll('details[open]')].map((d) => d.dataset.k));
+    el.innerHTML = [...S.teams].sort((a, b) => b.score - a.score || b.purse - a.purse).map((t) => `<details data-k="${t.key}" ${open.has(t.key) ? 'open' : ''} style="--c:${T[t.key].color}"><summary class="${t.connected ? '' : 'off'}"><i class="dot"></i><span class="grow"><b>${esc(T[t.key].name)}</b><span class="muted small">${esc(t.owner)}${t.key === me ? ' (you)' : ''} · ${t.squad.length} ${t.squad.length === 1 ? "player" : "players"} · ${cr(t.purse)} left</span></span><span class="right"><b>${t.score}</b></span></summary><ul class="sq">${squadHtml(t)}</ul></details>`).join('');
+  } else if (tab === 'squad') {
+    const t = mine(); if (!t) return;
+    const n = (r) => t.squad.filter((s) => r.includes(P[s.id].role)).length;
+    el.innerHTML = `<p class="small muted" style="margin:12px 0">Best XI: ${t.xi.length} of 11 places filled, score ${t.score}. Keepers ${n(['WK'])}, batters ${n(['BAT'])}, all-rounders ${n(['AR'])}, bowlers ${n(['BOWL'])}, overseas ${t.squad.filter((s) => P[s.id].os).length}.</p><ul class="sq" style="padding-left:0">${squadHtml(t)}</ul>`;
+  } else {
+    el.innerHTML = `<ul class="list">${S.log.map((l) => `<li style="--c:${l.team ? T[l.team].color : '#53655e'}"><i class="dot"></i><span class="grow"><b>${esc(P[l.id].name)}</b><span class="muted small">${l.team ? esc(T[l.team].name) : 'Unsold'}</span></span><span class="right">${l.team ? cr(l.price) : ''}</span></li>`).join('') || '<li class="muted">Nobody sold yet</li>'}</ul>`;
+  }
+}
+function renderLive() {
+  const L = S.lot, p = P[L.id], t = mine(), host = S.host === me;
+  $('tcode').textContent = `Room ${S.code}`;
+  $('tleft').textContent = (S.round === 2 ? 'Unsold players again, ' : '') + `${S.left} still to come`;
+  $('lotNo').textContent = `Lot ${S.lotNo}`; $('lotOs').textContent = p.os ? 'Overseas' : 'Indian';
+  $('lotName').textContent = p.name; $('lotRole').textContent = ROLE[p.role]; $('lotRating').textContent = p.rating; $('lotBase').textContent = cr(p.base);
+  $('stamp').hidden = L.state === 'open'; $('stamp').textContent = L.state === 'sold' ? 'SOLD' : 'UNSOLD';
+  const bl = $('bidline');
+  if (L.leader) { bl.style.setProperty('--c', T[L.leader].color); bl.style.setProperty('--on', onCol(T[L.leader].color)); } else { bl.style.removeProperty('--c'); bl.style.removeProperty('--on'); }
+  $('who').textContent = L.leader ? `${T[L.leader].name}${L.leader === me ? ' (you)' : ''}` : L.state === 'open' ? 'No bids yet' : 'No takers';
+  $('amt').textContent = cr(L.leader ? L.bid : p.base);
+  $('hostTools').hidden = !host; $('pause').textContent = S.paused ? 'Resume' : 'Pause';
+  if (t) {
+    $('purse').textContent = cr(t.purse); $('count').textContent = `${t.squad.length}/${S.settings.squadMax}`; $('max').textContent = cr(t.maxBid);
+    const lead = L.leader === me, passed = L.passed.includes(me), full = t.squad.length >= S.settings.squadMax, poor = t.maxBid < L.next;
+    const can = L.state === 'open' && !S.paused && !lead && !passed && !full && !poor;
+    $('bid').dataset.a = L.next; $('bid').disabled = !can;
+    $('bid').textContent = S.paused ? 'Paused' : L.state !== 'open' ? (L.state === 'sold' ? 'Sold' : 'Unsold') : lead ? 'You have the top bid' : passed ? 'You passed' : full ? 'Squad full' : poor ? 'Over your max bid' : `Bid ${cr(L.next)}`;
+    const j = L.next + (L.next < 200 ? 50 : 100);
+    $('jump').dataset.a = j; $('jump').textContent = `Jump ${cr(j)}`; $('jump').disabled = !can || j > t.maxBid;
+    $('pass').disabled = L.state !== 'open' || S.paused || lead || passed || full || poor;
+    if (prev?.lot && prev.lotNo === S.lotNo && prev.lot.leader === me && L.leader !== me) navigator.vibrate?.(120);
+  }
+  renderPanel(); tick();
+}
+function tick() {
+  if (!S || S.status !== 'live' || !S.lot) return;
+  const c = $('clock');
+  if (S.lot.state !== 'open') { $('secs').textContent = ''; c.firstElementChild.style.transform = 'scaleX(0)'; return; }
+  if (S.paused) { $('secs').textContent = 'II'; return; }
+  const ms = Math.max(0, S.endsAt - (Date.now() + skew));
+  $('secs').textContent = Math.ceil(ms / 1000);
+  c.firstElementChild.style.transform = `scaleX(${Math.min(1, ms / (S.settings.timer * 1000))})`;
+  c.classList.toggle('hot', ms < 3000);
+}
+setInterval(tick, 100);
+
+/* ---------- winner ---------- */
+function renderDone() {
+  const R = S.results, W = R.winners, el = $('champ');
+  const col = W.length ? T[W[0]].color : '#1d4a3f';
+  el.style.setProperty('--c', col); el.style.setProperty('--on', onCol(col));
+  if (!W.length) el.innerHTML = '<h1>No winner</h1><p>The auction ended before anyone bought a player.</p>';
+  else {
+    const names = W.map((k) => T[k].name).join(' and ');
+    const second = R.table.find((r) => r.rank > 1);
+    const gap = second ? R.table[0].score - second.score : 0;
+    const why = W.length > 1 ? 'Level on score and on money left, so they share it.'
+      : R.onPurse ? `Level with ${T[second.team].name} on score. Won with more money left.`
+      : second ? `Won by ${gap} ${gap === 1 ? 'point' : 'points'} over ${T[second.team].name}.` : '';
+    el.innerHTML = `<p>${W.length > 1 ? 'Joint winners' : W[0] === me ? 'You won the auction' : 'Winner'}</p><h1>${esc(names)}</h1><p>Owned by ${esc(W.map((k) => byKey(k).owner).join(' and '))}</p><div class="num">${R.table[0].score} points</div><p>${esc(why)}</p>`;
+  }
+  $('again').hidden = S.host !== me; $('againWait').hidden = S.host === me;
+  $('table').innerHTML = R.table.map((r) => { const t = byKey(r.team); return `<details style="--c:${T[r.team].color}" ${r.team === me ? 'open' : ''}><summary><span class="rank">${r.rank}</span><i class="dot"></i><span class="grow"><b>${esc(T[r.team].name)}</b><span class="muted small">${esc(t.owner)}${r.team === me ? ' (you)' : ''} · XI ${r.xiCount}/11 · ${cr(r.purse)} left</span></span><span class="right"><b>${r.score}</b></span></summary><ul class="sq">${squadHtml(t)}</ul></details>`; }).join('');
+  const deal = (label, d) => d ? `<li style="--c:${T[d.team].color}"><i class="dot"></i><span class="grow"><b>${esc(P[d.id].name)}</b><span class="muted small">${label}, ${esc(T[d.team].name)}</span></span><span class="right">${cr(d.price)}</span></li>` : '';
+  $('deals').innerHTML = deal('Most expensive', R.costliest) + deal('Best bargain', R.bargain) || '<li class="muted">No sales</li>';
+}
+$('share').onclick = () => {
+  const R = S.results;
+  const head = R.winners.length ? `${R.winners.map((k) => `${T[k].name} (${byKey(k).owner})`).join(' and ')} won our Gavel XI auction!` : 'Our Gavel XI auction ended with no winner.';
+  share([head, ...R.table.map((r) => `${r.rank}. ${T[r.team].name} (${byKey(r.team).owner}): ${r.score}`)].join('\n'));
+};
+$('again').onclick = () => send('again');
+let fxId = 0;
+function endFx() { cancelAnimationFrame(fxId); clearTimeout(reveal.t); $('fx').hidden = true; $('drum').hidden = true; }
+function reveal(withDrum) {
+  if (!withDrum || !S.results.winners.length) return;
+  $('drum').hidden = false;
+  reveal.t = setTimeout(() => {
+    $('drum').hidden = true; navigator.vibrate?.([80, 60, 200]);
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const c = $('fx'), x = c.getContext('2d'); c.hidden = false; c.width = innerWidth; c.height = innerHeight;
+    const cols = [...S.results.winners.map((k) => T[k].color), '#ffffff', '#c8322b', '#7fd6a4'];
+    const bits = Array.from({ length: 130 }, () => ({ x: Math.random() * c.width, y: -Math.random() * c.height * .8, s: 5 + Math.random() * 7, v: 2 + Math.random() * 3.5, r: Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }));
+    const t0 = performance.now();
+    (function f(t) {
+      x.clearRect(0, 0, c.width, c.height);
+      for (const b of bits) { b.y += b.v; b.x += Math.sin(b.y / 40 + b.r); b.r += .07; x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.c; x.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); x.restore(); }
+      if (t - t0 < 6000) fxId = requestAnimationFrame(f); else c.hidden = true;
+    })(t0);
+  }, 2200);
+}
+
+/* ---------- wiring ---------- */
+function render() {
+  if (!S || !me) return;
+  if (S.status === 'lobby') { endFx(); revealed = false; renderLobby(); show('lobby'); }
+  else if (S.status === 'live') { renderLive(); show('live'); }
+  else if (!revealed) { revealed = true; renderDone(); show('done'); reveal(prev?.status === 'live'); }
+  else { $('again').hidden = S.host !== me; $('againWait').hidden = S.host === me; }
+}
+socket.on('state', (s) => { prev = S; S = s; skew = s.now - Date.now(); render(); });
+socket.on('removed', () => { goHome(); toast('The host removed your team.'); setTimeout(() => socket.connect(), 300); });
+socket.on('disconnect', () => { $('net').hidden = false; });
+socket.on('connect_error', () => { $('net').hidden = false; });
+socket.on('connect', async () => {
+  $('net').hidden = true;
+  const seat = store.get('seat'), room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (seat && (!room || room === seat.code)) {
+    const r = await new Promise((res) => socket.timeout(6000).emit('rejoin', seat, (e, r) => res(e ? { ok: false, lost: true } : r)));
+    if (r.ok) return seated(r);
+    if (r.lost) { socket.disconnect().connect(); return; }
+    store.set('seat', null);
+    if (me) { goHome(); return toast('That room has closed.'); }
+  }
+  if (!me) { homeMode(); if (room) { $('code').value = room.slice(0, 4); peek(); } show('home'); }
+});
+// Keep the screen on, and reconnect at once when the phone is unlocked.
+async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (!socket.connected) socket.connect(); } });
+document.addEventListener('click', awake, { once: true });
+
+(async function boot() {
+  try {
+    const d = await (await fetch('/api/data')).json(); P = d.players; T = d.teams;
+  } catch { $('net').hidden = false; $('net').textContent = 'Could not load the game. Retrying…'; return setTimeout(boot, 3000); }
+  $('net').textContent = 'Reconnecting…';
+  $('name').value = store.get('name') || ''; renderPicks(); socket.connect();
+})();
+</script>
+</body>
+</html>
