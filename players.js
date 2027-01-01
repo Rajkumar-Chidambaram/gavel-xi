@@ -154,6 +154,24 @@ const RAW = [
   ['Lungi Ngidi', 'BOWL', 1, 75, 78],
 ];
 
+/**
+ * Flags for overseas players; everyone else gets India's. Each code needs a picture in public/flags.
+ * West Indies players show their own country, because West Indies is a team, not a country with a flag.
+ */
+const COUNTRIES = {
+  au: ['Australia', 'Travis Head', 'Tim David', 'Josh Inglis', 'Cameron Green', 'Marcus Stoinis', 'Mitchell Marsh', 'Glenn Maxwell', 'Josh Hazlewood', 'Mitchell Starc', 'Pat Cummins', 'Nathan Ellis', 'Adam Zampa'],
+  'gb-eng': ['England', 'Harry Brook', 'Jos Buttler', 'Phil Salt', 'Sam Curran', 'Will Jacks', 'Liam Livingstone', 'Jacob Bethell', 'Jofra Archer'],
+  za: ['South Africa', 'David Miller', 'Dewald Brevis', 'Tristan Stubbs', 'Heinrich Klaasen', 'Quinton de Kock', 'Ryan Rickelton', 'Marco Jansen', 'Aiden Markram', 'Kagiso Rabada', 'Anrich Nortje', 'Gerald Coetzee', 'Lungi Ngidi'],
+  nz: ['New Zealand', 'Finn Allen', 'Tim Seifert', 'Mitchell Santner', 'Rachin Ravindra', 'Trent Boult', 'Lockie Ferguson'],
+  af: ['Afghanistan', 'Rahmanullah Gurbaz', 'Azmatullah Omarzai', 'Rashid Khan', 'Noor Ahmad'],
+  lk: ['Sri Lanka', 'Wanindu Hasaranga', 'Matheesha Pathirana', 'Maheesh Theekshana'],
+  tt: ['Trinidad and Tobago', 'Nicholas Pooran', 'Sunil Narine'],
+  jm: ['Jamaica', 'Rovman Powell', 'Andre Russell'],
+  gy: ['Guyana', 'Shimron Hetmyer', 'Sherfane Rutherford', 'Romario Shepherd'],
+};
+const FLAG = {};
+for (const [code, [country, ...names]] of Object.entries(COUNTRIES)) for (const n of names) FLAG[n] = { code, country };
+
 const ROLES = new Set(['BAT', 'WK', 'AR', 'BOWL']);
 const seen = new Set();
 
@@ -165,7 +183,8 @@ const PLAYERS = RAW.map(([name, role, os, base, rating], id) => {
   if (!(rating > 0 && rating <= 100)) throw new Error(`players.js: bad rating for ${name}`);
   seen.add(name);
   // Players you add yourself simply show no stats until stats.js has a line for them.
-  return { id, name, role, os: !!os, base, rating, stats: STATS[name] || null };
+  const flag = os ? FLAG[name] || null : { code: 'in', country: 'India' };
+  return { id, name, role, os: !!os, base, rating, flag, stats: STATS[name] || null };
 });
 
 module.exports = { PLAYERS };

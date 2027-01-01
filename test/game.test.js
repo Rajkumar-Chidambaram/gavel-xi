@@ -161,3 +161,12 @@ test('the auction runs to a winner with only bots left, and pauses when nobody i
   assert.equal(h.paused, false);
   h.destroy();
 });
+
+test('every player has a flag picture, and only overseas players have a foreign one', () => {
+  const fs = require('node:fs');
+  for (const p of PLAYERS) {
+    assert.ok(p.flag, p.name);
+    assert.equal(p.flag.code !== 'in', p.os, p.name);
+    assert.ok(fs.existsSync(`${__dirname}/../public/flags/${p.flag.code}.svg`), p.flag.code);
+  }
+});

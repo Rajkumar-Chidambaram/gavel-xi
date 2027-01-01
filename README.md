@@ -70,6 +70,7 @@ Invites work from the waiting room and, until all 10 teams are taken, during bid
 | What | Where |
 | --- | --- |
 | Players, base prices, ratings | `players.js` |
+| Player countries (flags) | `COUNTRIES` in `players.js`, pictures in `public/flags` |
 | Default room settings | `DEFAULTS` in `game.js` |
 | Player stats | `stats.js` |
 | Team names and colours | `TEAMS` in `game.js` |
