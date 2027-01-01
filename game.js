@@ -159,6 +159,16 @@ class Room {
     this.onChange();
   }
 
+  /** Someone chose to go to the home screen mid-auction: don't wait for them, and hand over hosting now. */
+  stepOut(key) {
+    const t = this.teams.get(key);
+    if (!t || t.connected) return; // still here in another tab
+    t.leftAt = 0;
+    if (this.host === key && this.humans().some((x) => x.connected)) this.moveHost();
+    if (this.status === 'live' && !this.paused && this.lot?.state === 'open' && this.lot.leader) this.closeIfDecided();
+    this.onChange();
+  }
+
   humans() { return [...this.teams.values()].filter((t) => !t.bot); }
 
   moveHost() {

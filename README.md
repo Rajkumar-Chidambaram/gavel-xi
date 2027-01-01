@@ -78,5 +78,7 @@ Ratings and base prices are estimates made up for game balance, not official fig
 
 - Rooms are kept in memory. Restarting or redeploying the server ends any auction in progress.
 - Run one server instance only. Several would each have their own rooms.
+- **Home** during an auction keeps your team. The home screen shows **Return** while that auction exists.
+- Before redeploying, open `/healthz` and check `live` is 0.
 - A dropped phone rejoins its own team automatically. If nobody is connected, the auction pauses.
 - `npm test` runs the rules and full bot-only auctions.

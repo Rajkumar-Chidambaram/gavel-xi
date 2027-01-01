@@ -124,6 +124,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 <main id="home" hidden><div class="wrap">
   <h1>Gavel XI</h1>
   <p class="muted" id="intro">Bid for cricketers live with your friends. When the hammer falls on the last lot, the best XI wins.</p>
+  <div class="joining" id="backBox" hidden><span><b id="backName"></b><br><span class="muted small">Your team is saved</span></span><button class="btn main" id="back" style="width:auto;min-height:44px;padding:8px 18px">Return</button></div>
   <section id="roomsBox"><h2>Open rooms</h2><ul class="list" id="rooms"><li class="muted">Looking for rooms…</li></ul></section>
   <div class="joining" id="joining" hidden><b id="joinWho"></b><button class="x" id="unjoin">Cancel</button></div>
   <label for="name">Your name</label>
@@ -166,7 +167,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 </div></main>
 
 <main id="live" hidden><div class="wrap">
-  <div class="top"><span id="tcode"></span><span id="tleft"></span></div>
+  <div class="top"><button class="x" id="goHome">Home</button><span id="tcode"></span><span id="tleft"></span></div>
   <section class="lot" aria-live="off">
     <div class="in">
       <div class="meta"><span id="lotNo"></span><span id="lotOs"></span></div>
@@ -250,9 +251,33 @@ function ready() {
   store.set('name', $('name').value.trim());
   return true;
 }
+/* Going home mid-auction keeps the seat here so the player can return to it. */
+$('goHome').onclick = async () => {
+  const seat = store.get('seat');
+  await send('leave');
+  if (seat) store.set('back', seat);
+  goHome();
+};
+async function checkBack() {
+  const b = store.get('back');
+  if (!b) { $('backBox').hidden = true; return; }
+  const r = await new Promise((res) => socket.timeout(5000).emit('peek', { code: b.code }, (e, x) => res(e ? null : x)));
+  if (!r) return; // no answer: try again on the next refresh
+  const on = r.ok && r.status !== 'lobby';
+  if (!on) store.set('back', null);
+  $('backBox').hidden = !on || $('newBox').hidden;
+  $('backName').textContent = r.status === 'done' ? `Room ${b.code} has finished` : `Your auction in room ${b.code}`;
+}
+$('back').onclick = async () => {
+  const b = store.get('back'); if (!b) return;
+  const r = await send('rejoin', b);
+  if (r.ok) { store.set('back', null); seated(r); } else checkBack();
+};
+
 /* Open rooms: refreshed while the home screen is showing. */
 async function loadRooms() {
   if (me || $('home').hidden || document.hidden || !socket.connected) return;
+  checkBack();
   const r = await new Promise((res) => socket.timeout(5000).emit('rooms', {}, (e, x) => res(e ? { ok: false } : x)));
   const seen = JSON.stringify(r.rooms);
   if (!r.ok || seen === roomsSeen) return; // leave the buttons alone unless something changed
@@ -462,10 +487,12 @@ socket.on('disconnect', () => { $('net').hidden = false; });
 socket.on('connect_error', () => { $('net').hidden = false; });
 socket.on('connect', async () => {
   $('net').hidden = true;
-  const seat = store.get('seat'), room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase(), back = store.get('back');
+  // Opening the invite link of an auction you stepped out of also returns you to your team.
+  const seat = store.get('seat') || (back && room === back.code ? back : null);
   if (seat && (!room || room === seat.code)) {
     const r = await new Promise((res) => socket.timeout(6000).emit('rejoin', seat, (e, r) => res(e ? { ok: false, lost: true } : r)));
-    if (r.ok) return seated(r);
+    if (r.ok) { if (back?.code === r.code) store.set('back', null); return seated(r); }
     if (r.lost) { socket.disconnect().connect(); return; }
     store.set('seat', null);
     if (me) { goHome(); return toast('That room has closed.'); }

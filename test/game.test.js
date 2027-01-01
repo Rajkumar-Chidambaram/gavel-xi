@@ -124,3 +124,16 @@ test('new rooms use the defaults and list themselves until hidden, started or fu
 test('every player has IPL stats', () => {
   for (const p of PLAYERS) assert.ok(p.stats && p.stats.m > 0, p.name);
 });
+
+test('stepping out mid-auction keeps the seat, moves the host and does not hold up the lot', () => {
+  const r = live();
+  r.bid('che', r.nextBid());
+  r.setConnected('mum', false);
+  r.stepOut('mum');
+  assert.equal(r.host, 'che');
+  assert.ok(r.teams.has('mum'));
+  assert.equal(r.lot.state, 'sold');
+  r.setConnected('mum', true);
+  assert.equal(r.teams.get('mum').purse, 10000);
+  r.destroy();
+});

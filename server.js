@@ -16,7 +16,11 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const app = express();
 app.disable('x-powered-by');
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+app.get('/healthz', (_req, res) => res.json({
+  ok: true, rooms: rooms.size,
+  // Auctions a restart would interrupt: check this is 0 before deploying.
+  live: [...rooms.values()].filter((r) => r.status === 'live' && r.humans().some((t) => t.connected)).length,
+}));
 app.get('/api/data', (_req, res) => res.json({ players: PLAYERS, teams: TEAMS, defaults: DEFAULTS }));
 
 const server = http.createServer(app);
@@ -135,6 +139,7 @@ io.on('connection', (socket) => {
     const r = mine(); const k = key;
     stand();
     if (r.status === 'lobby') r.removeTeam(k);
+    else r.stepOut(k); // the seat is kept, so they can come back
     if (!r.humans().length) { r.destroy(); rooms.delete(r.code); }
   });
 
