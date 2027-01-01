@@ -83,7 +83,10 @@ class GameError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new GameError(msg); };
 
 class Room {
-  constructor(code, onChange) {
+  /** onEvent(kind, text) reports notable moments to the admin screen. */
+  constructor(code, onChange, onEvent = () => {}) {
+    this.onEvent = onEvent;
+    this.createdAt = Date.now();
     this.code = code;
     this.onChange = onChange;
     this.teams = new Map();
@@ -123,15 +126,18 @@ class Room {
     const t = {
       key, owner, bot,
       token: crypto.randomBytes(16).toString('hex'),
-      connected: bot, leftAt: 0,
+      connected: bot, leftAt: null, // null until they first disconnect
       taste: 0.85 + Math.random() * 0.4,
     };
     this.resetTeam(t);
     this.teams.set(key, t);
+    this.onEvent(bot ? 'bot' : 'join', `${this.who(t)} joined`);
     if (!this.host && !bot) { this.host = key; this.creator = key; }
     this.onChange();
     return t;
   }
+
+  who(t) { return `${t.owner} (${TEAMS[t.key].name})`; }
 
   addBot() {
     need(this.status === 'lobby', 'Bots can only be added before the start.');
@@ -142,6 +148,7 @@ class Room {
 
   removeTeam(key) {
     need(this.status === 'lobby', 'Teams cannot be removed once the auction has started.');
+    if (this.teams.has(key)) this.onEvent('leave', `${this.who(this.teams.get(key))} gave up their team`);
     this.teams.delete(key);
     if (this.creator === key) this.creator = null; // that team may be taken by someone else later
     if (this.host === key) this.moveHost();
@@ -151,6 +158,8 @@ class Room {
   setConnected(key, on) {
     const t = this.teams.get(key);
     if (!t) return;
+    if (t.connected && !on) this.onEvent('away', `${this.who(t)} went away`);
+    if (!t.connected && on && t.leftAt !== null) this.onEvent('back', `${this.who(t)} came back`);
     t.connected = on;
     if (!on) t.leftAt = Date.now();
     this.lastActive = Date.now();
@@ -215,11 +224,13 @@ class Room {
     this.clearBots();
     this.paused = true;
     this.pausedBy = by;
+    this.onEvent('pause', by === 'auto' ? 'Paused, nobody left to bid' : 'Paused by the host');
     this.onChange();
   }
 
   resume() {
     need(this.status === 'live' && this.paused, 'Not paused.');
+    this.onEvent('pause', 'Resumed');
     this.paused = false;
     this.pausedBy = null;
     this.arm(this.remaining * SPEED, this.timerFn);
@@ -232,6 +243,7 @@ class Room {
     need(this.status === 'lobby', 'Already started.');
     need(this.teams.size >= 2, 'You need at least 2 teams. Add a bot if you are short.');
     this.status = 'live';
+    this.onEvent('start', `Auction started with ${this.teams.size} teams`);
     // Stars first, then everyone else in random order, so the early lots are exciting.
     const all = shuffle(PLAYERS.map((p) => p.id));
     let pool = all;
@@ -326,6 +338,7 @@ class Room {
       t.squad.push({ id: lot.id, price: lot.bid });
       t.xi = bestXI(t.squad.map((s) => s.id));
       this.log.unshift({ id: lot.id, team: t.key, price: lot.bid });
+      this.onEvent('sale', `${PLAYERS[lot.id].name} to ${this.who(t)} for ₹${lot.bid / 100} Cr`);
     } else {
       lot.state = 'unsold';
       if (this.round === 1) this.unsold.push(lot.id);
@@ -364,6 +377,8 @@ class Room {
       costliest: pick((s) => s.price),
       bargain: pick((s) => (PLAYERS[s.id].rating - 60) / Math.sqrt(s.price)),
     };
+    const won = this.results.winners.map((k) => this.who(this.teams.get(k))).join(' and ');
+    this.onEvent('finish', won ? `Finished. Winner: ${won}, ${table[0].score} points` : 'Finished with no winner');
     this.onChange();
   }
 

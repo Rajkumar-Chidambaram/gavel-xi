@@ -61,6 +61,16 @@ Every new room starts with the defaults in `DEFAULTS` (`game.js`): 10 second tim
 
 Invites work from the waiting room and, until all 10 teams are taken, during bidding. The card WhatsApp shows for the link comes from the `og:` tags in `public/index.html` and `public/preview.png`. If the site moves to a new address, update the image address there.
 
+## Admin screen
+
+`/admin` shows who is online, every room with its teams, and a feed of what has happened. It is read-only and stays off until you set a password:
+
+1. In Render, open the service, then **Environment**, and add `ADMIN_PASSWORD` with a value of at least 12 characters that you use nowhere else.
+2. Save. Render redeploys, which ends any auction in progress.
+3. Open `/admin` on the site and sign in.
+
+Never put the password in the code or the repository. Figures and history are kept in memory, so they start again whenever the server restarts or sleeps.
+
 ## Player stats
 
 `stats.js` holds IPL career figures from 2008 to the 2026 final, computed from [Cricsheet](https://cricsheet.org) ball-by-ball data (Open Data Commons Attribution License). They do not update by themselves. Matches abandoned without a ball bowled are not counted.

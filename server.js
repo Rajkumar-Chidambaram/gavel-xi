@@ -6,6 +6,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { Room, GameError, TEAMS, DEFAULTS } = require('./game');
 const { PLAYERS } = require('./players');
+const { Admin } = require('./admin');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOMS = 300;
@@ -29,6 +30,9 @@ const io = new Server(server, { maxHttpBufferSize: 1e4, pingInterval: 10000, pin
 /** Rooms live in memory: a server restart ends any auction in progress. */
 const rooms = new Map();
 
+const admin = new Admin();
+admin.routes(app, { rooms, io, teams: TEAMS, players: PLAYERS });
+
 function newCode() {
   const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O
   let code;
@@ -49,6 +53,7 @@ function findRoom(code) {
 }
 
 io.on('connection', (socket) => {
+  admin.online(io.engine.clientsCount);
   let room = null;
   let key = null;
   let hits = 0;
@@ -120,11 +125,12 @@ io.on('connection', (socket) => {
     const owner = cleanName(name);
     if (rooms.size >= MAX_ROOMS) throw new GameError('The server is full. Try again later.');
     const code = newCode();
-    const r = new Room(code, () => io.to(code).emit('state', r.view()));
+    if (!Object.hasOwn(TEAMS, team)) throw new GameError('Pick a team.');
+    admin.note(code, 'create', `Room created by ${owner}`);
+    const r = new Room(code, () => io.to(code).emit('state', r.view()), (kind, text) => admin.note(code, kind, text));
     const t = r.addTeam(team, owner); // throws before the room is stored if the team is invalid
     stand();
     rooms.set(code, r);
-    log(`[room ${code}] created`);
     return sit(r, t);
   });
 
@@ -132,7 +138,6 @@ io.on('connection', (socket) => {
     const r = findRoom(code);
     const t = r.addTeam(team, cleanName(name));
     stand();
-    log(`[room ${r.code}] ${team} joined`);
     return sit(r, t);
   });
 
@@ -149,7 +154,7 @@ io.on('connection', (socket) => {
     stand();
     if (r.status === 'lobby' && !keep) r.removeTeam(k);
     else r.stepOut(k); // the seat is kept, so they can come back
-    if (!r.humans().length) { r.destroy(); rooms.delete(r.code); }
+    if (!r.humans().length) { r.destroy(); rooms.delete(r.code); admin.note(r.code, 'close', 'Room closed, everyone left'); }
   });
 
   on('settings', (s) => asHost().updateSettings(s));
@@ -162,7 +167,7 @@ io.on('connection', (socket) => {
       if (s.data.seat === `${r.code}:${team}`) { s.emit('removed'); s.disconnect(true); }
     }
   });
-  on('start', () => { const r = asHost(); r.start(); log(`[room ${r.code}] started, ${r.teams.size} teams`); });
+  on('start', () => { const r = asHost(); r.start(); });
   on('bid', ({ amount, lot }) => {
     const r = mine();
     // A tap meant for the last player must never land on the next one.
@@ -176,7 +181,7 @@ io.on('connection', (socket) => {
   });
   on('pause', () => asHost().pause());
   on('resume', () => asHost().resume());
-  on('finish', () => { const r = asHost(); r.finish(); log(`[room ${r.code}] ended by host`); });
+  on('finish', () => { const r = asHost(); if (r.status === 'live') admin.note(r.code, 'end', 'Host ended the auction early'); r.finish(); });
   on('again', () => asHost().playAgain());
 
   socket.on('disconnect', () => { clearInterval(bucket); stand(); });
@@ -188,7 +193,7 @@ setInterval(() => {
     if (!r.humans().some((t) => t.connected) && Date.now() - r.lastActive > IDLE_MS) {
       r.destroy();
       rooms.delete(code);
-      log(`[room ${code}] removed, idle`);
+      admin.note(code, 'close', 'Room closed after 30 minutes empty');
     }
   }
 }, 5000).unref();
