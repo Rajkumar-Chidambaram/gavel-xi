@@ -104,7 +104,16 @@ io.on('connection', (socket) => {
 
   on('rooms', () => ({
     // Newest first, and capped so the list stays readable on a phone.
-    rooms: [...rooms.values()].reverse().map((r) => r.listing()).filter(Boolean).slice(0, 20),
+    rooms: [...rooms.values()].reverse().map((r) => r.listing()).filter(Boolean).slice(0, 50),
+  }));
+
+  /** The rooms this phone still has a team in. Needs each seat's secret token. */
+  on('mine', ({ seats }) => ({
+    rooms: (Array.isArray(seats) ? seats.slice(0, 20) : []).flatMap((s) => {
+      const r = rooms.get(String(s?.code ?? ''));
+      const t = r && r.humans().find((x) => x.token === s.token);
+      return t ? [{ code: r.code, team: t.key, status: r.status, paused: r.paused, lotNo: r.lotNo, count: r.teams.size }] : [];
+    }),
   }));
 
   on('create', ({ name, team }) => {
@@ -135,10 +144,10 @@ io.on('connection', (socket) => {
     return sit(r, t);
   });
 
-  on('leave', () => {
+  on('leave', ({ keep }) => {
     const r = mine(); const k = key;
     stand();
-    if (r.status === 'lobby') r.removeTeam(k);
+    if (r.status === 'lobby' && !keep) r.removeTeam(k);
     else r.stepOut(k); // the seat is kept, so they can come back
     if (!r.humans().length) { r.destroy(); rooms.delete(r.code); }
   });

@@ -128,7 +128,7 @@ class Room {
     };
     this.resetTeam(t);
     this.teams.set(key, t);
-    if (!this.host && !bot) this.host = key;
+    if (!this.host && !bot) { this.host = key; this.creator = key; }
     this.onChange();
     return t;
   }
@@ -143,6 +143,7 @@ class Room {
   removeTeam(key) {
     need(this.status === 'lobby', 'Teams cannot be removed once the auction has started.');
     this.teams.delete(key);
+    if (this.creator === key) this.creator = null; // that team may be taken by someone else later
     if (this.host === key) this.moveHost();
     this.onChange();
   }
@@ -156,6 +157,8 @@ class Room {
     const humansHere = this.humans().some((x) => x.connected);
     if (!humansHere && this.status === 'live' && !this.paused) this.pause('auto');
     if (on && this.pausedBy === 'auto') this.resume();
+    // Whoever made the room gets hosting back if they return before the start.
+    if (on && this.status === 'lobby' && key === this.creator) this.host = key;
     this.onChange();
   }
 
@@ -425,11 +428,11 @@ class Room {
 
   /** One line for the open rooms list, or null if strangers should not see this room. */
   listing() {
-    if (this.status !== 'lobby' || !this.settings.listed) return null;
-    if (this.teams.size >= Object.keys(TEAMS).length || !this.humans().some((t) => t.connected)) return null;
+    if (this.status === 'done' || !this.settings.listed || this.teams.size >= Object.keys(TEAMS).length) return null;
     return {
       code: this.code, host: this.teams.get(this.host)?.owner || 'Someone',
       taken: [...this.teams.keys()], timer: this.settings.timer, pool: this.settings.pool,
+      status: this.status, paused: this.paused, lotNo: this.lotNo,
     };
   }
 

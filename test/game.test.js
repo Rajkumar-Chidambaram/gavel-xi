@@ -103,7 +103,7 @@ test('full bot auctions always end with a winner and valid books', async () => {
   }
 });
 
-test('new rooms use the defaults and list themselves until hidden, started or full', () => {
+test('new rooms use the defaults and list themselves until hidden, full or finished', () => {
   const r = new Room('LIST', () => {});
   r.setConnected(r.addTeam('mum', 'Asha').key, true);
   assert.deepEqual(r.settings, DEFAULTS);
@@ -113,10 +113,12 @@ test('new rooms use the defaults and list themselves until hidden, started or fu
   r.updateSettings({ listed: true, timer: 7 });
   assert.equal(r.settings.timer, 10, 'values outside the allowed list are ignored');
   r.setConnected('mum', false);
-  assert.equal(r.listing(), null, 'an abandoned room is not offered');
+  assert.ok(r.listing(), 'still listed while its host is on the home screen');
   r.setConnected('mum', true);
   r.addBot();
   r.start();
+  assert.equal(r.listing().status, 'live', 'late joiners can take a free team');
+  r.finish();
   assert.equal(r.listing(), null);
   r.destroy();
 });

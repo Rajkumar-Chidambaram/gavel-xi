@@ -46,7 +46,7 @@ input::placeholder{color:var(--dim)}
 .pick[aria-pressed=true]{border-color:var(--c);background:var(--felt3)}
 .pick:disabled{opacity:.35;text-decoration:line-through}
 
-#rooms li{padding:10px 0} #rooms .btn{width:auto;min-height:44px;padding:8px 18px}
+#rooms li,#mine li{padding:10px 0} #rooms .btn,#mine .btn{width:auto;min-height:44px;padding:8px 18px}
 .joining{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--felt3);border-radius:10px;padding:8px 8px 8px 14px;margin-top:20px}
 
 /* lobby */
@@ -124,7 +124,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 <main id="home" hidden><div class="wrap">
   <h1>Gavel XI</h1>
   <p class="muted" id="intro">Bid for cricketers live with your friends. When the hammer falls on the last lot, the best XI wins.</p>
-  <div class="joining" id="backBox" hidden><span><b id="backName"></b><br><span class="muted small">Your team is saved</span></span><button class="btn main" id="back" style="width:auto;min-height:44px;padding:8px 18px">Return</button></div>
+  <section id="mineBox" hidden><h2>Your rooms</h2><ul class="list" id="mine"></ul></section>
   <section id="roomsBox"><h2>Open rooms</h2><ul class="list" id="rooms"><li class="muted">Looking for rooms…</li></ul></section>
   <div class="joining" id="joining" hidden><b id="joinWho"></b><button class="x" id="unjoin">Cancel</button></div>
   <label for="name">Your name</label>
@@ -137,7 +137,8 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
   <p class="muted small" style="margin-top:28px">Fan-made game for friends. Not linked to any league, board or team. Ratings and prices are made up for play. No real money. IPL stats up to the 2026 final, from <a href="https://cricsheet.org" target="_blank" rel="noopener" style="color:inherit">Cricsheet</a>.</p>
 </div></main>
 
-<main id="lobby" hidden><div class="wrap">
+<main id="lobby" hidden><div class="wrap" style="padding-top:8px">
+  <button class="x home" style="margin-left:-6px;padding:0 6px">Home</button>
   <p class="muted">Room code</p>
   <div class="num code" id="lcode"></div>
   <div class="row"><button class="btn main" id="invite">Invite friends</button><button class="btn" id="copy">Copy link</button></div>
@@ -167,7 +168,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 </div></main>
 
 <main id="live" hidden><div class="wrap">
-  <div class="top"><button class="x" id="goHome">Home</button><span id="tcode"></span><span id="tleft"></span></div>
+  <div class="top"><button class="x home">Home</button><span id="tcode"></span><span id="tleft"></span></div>
   <section class="lot" aria-live="off">
     <div class="in">
       <div class="meta"><span id="lotNo"></span><span id="lotOs"></span></div>
@@ -215,7 +216,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('gavel-' + k)); } catch { return null; } },
   set(k, v) { try { v === null ? localStorage.removeItem('gavel-' + k) : localStorage.setItem('gavel-' + k, JSON.stringify(v)); } catch {} },
 };
-let P = [], T = {}, DEF = {}, invitee = null, roomsSeen = '', S = null, me = null, team = null, taken = [], tab = 'teams', skew = 0, prev = null, revealed = false;
+let P = [], T = {}, DEF = {}, invitee = null, roomsSeen = '', mineSeen = '', S = null, me = null, team = null, taken = [], tab = 'teams', skew = 0, prev = null, revealed = false;
 const socket = io({ autoConnect: false });
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
@@ -251,39 +252,48 @@ function ready() {
   store.set('name', $('name').value.trim());
   return true;
 }
-/* Going home mid-auction keeps the seat here so the player can return to it. */
-$('goHome').onclick = async () => {
-  const seat = store.get('seat');
-  await send('leave');
-  if (seat) store.set('back', seat);
-  goHome();
-};
-async function checkBack() {
-  const b = store.get('back');
-  if (!b) { $('backBox').hidden = true; return; }
-  const r = await new Promise((res) => socket.timeout(5000).emit('peek', { code: b.code }, (e, x) => res(e ? null : x)));
-  if (!r) return; // no answer: try again on the next refresh
-  const on = r.ok && r.status !== 'lobby';
-  if (!on) store.set('back', null);
-  $('backBox').hidden = !on || $('newBox').hidden;
-  $('backName').textContent = r.status === 'done' ? `Room ${b.code} has finished` : `Your auction in room ${b.code}`;
+/* Every seat this phone holds is remembered, so several rooms can be open at once. */
+const seats = () => store.get('mine') || [];
+const forget = (code) => store.set('mine', seats().filter((x) => x.code !== code));
+const remember = (x) => store.set('mine', [x, ...seats().filter((y) => y.code !== x.code)].slice(0, 20));
+{ const old = store.get('back'); if (old) { remember(old); store.set('back', null); } } // from the previous version
+document.querySelectorAll('.home').forEach((b) => { b.onclick = async () => { await send('leave', { keep: true }); goHome(); }; });
+const progress = (x) => x.status === 'lobby' ? 'Waiting to start' : x.status === 'done' ? 'Finished' : x.paused ? `Paused at lot ${x.lotNo}` : `Bidding on lot ${x.lotNo}`;
+async function loadMine() {
+  const asked = seats();
+  let list = [];
+  if (asked.length) {
+    const r = await new Promise((res) => socket.timeout(5000).emit('mine', { seats: asked }, (e, x) => res(e || !x.ok ? null : x)));
+    if (!r) return; // no answer: keep what is showing and try again shortly
+    list = r.rooms;
+    asked.filter((a) => !list.some((x) => x.code === a.code)).forEach((a) => forget(a.code));
+  }
+  $('mineBox').hidden = !list.length || $('newBox').hidden;
+  const seen = JSON.stringify(list);
+  if (seen === mineSeen) return;
+  mineSeen = seen;
+  $('mine').innerHTML = list.map((x) => `<li style="--c:${T[x.team].color}"><i class="dot"></i><span class="grow"><b>Room ${x.code}</b><span class="muted small">${progress(x)} · ${esc(T[x.team].name)} · ${x.count} of 10 teams</span></span><button class="btn main" data-code="${x.code}" aria-label="${x.status === 'done' ? 'See result of' : 'Return to'} room ${x.code}">${x.status === 'done' ? 'Result' : 'Return'}</button></li>`).join('');
 }
-$('back').onclick = async () => {
-  const b = store.get('back'); if (!b) return;
-  const r = await send('rejoin', b);
-  if (r.ok) { store.set('back', null); seated(r); } else checkBack();
+$('mine').onclick = async (e) => {
+  const b = e.target.closest('[data-code]'), x = b && seats().find((y) => y.code === b.dataset.code);
+  if (!x) return;
+  const r = await send('rejoin', x);
+  if (r.ok) seated(r); else loadMine();
 };
 
 /* Open rooms: refreshed while the home screen is showing. */
 async function loadRooms() {
   if (me || $('home').hidden || document.hidden || !socket.connected) return;
-  checkBack();
+  loadMine();
   const r = await new Promise((res) => socket.timeout(5000).emit('rooms', {}, (e, x) => res(e ? { ok: false } : x)));
-  const seen = JSON.stringify(r.rooms);
-  if (!r.ok || seen === roomsSeen) return; // leave the buttons alone unless something changed
+  if (!r.ok) return;
+  const own = new Set(seats().map((x) => x.code));
+  const open = r.rooms.filter((x) => !own.has(x.code)); // yours are listed above
+  const seen = JSON.stringify(open) + own.size;
+  if (seen === roomsSeen) return; // leave the buttons alone unless something changed
   roomsSeen = seen;
-  $('rooms').innerHTML = r.rooms.map((x) => `<li><span class="grow"><b>${esc(x.host)}'s room</b><span class="muted small">${x.taken.length} of 10 teams · ${x.timer} sec timer · ${x.pool === 'quick' ? 'Quick' : 'Full'}</span></span><button class="btn" data-code="${x.code}" data-host="${esc(x.host)}" aria-label="Join ${esc(x.host)}'s room">Join</button></li>`).join('')
-    || '<li class="muted">No rooms open right now. Create one and your friends will see it here.</li>';
+  $('rooms').innerHTML = open.map((x) => `<li><span class="grow"><b>${esc(x.host)}'s room, ${x.code}</b><span class="muted small">${progress(x)} · ${x.taken.length} of 10 teams · ${x.timer} sec timer</span></span><button class="btn" data-code="${x.code}" data-host="${esc(x.host)}" aria-label="Join ${esc(x.host)}'s room">Join</button></li>`).join('')
+    || `<li class="muted">${own.size ? 'No other rooms open right now.' : 'No rooms open right now. Create one and your friends will see it here.'}</li>`;
 }
 setInterval(loadRooms, 4000);
 $('rooms').onclick = async (e) => {
@@ -295,7 +305,7 @@ $('rooms').onclick = async (e) => {
   toast($('name').value.trim() ? 'Pick a team, then tap Join room.' : 'Add your name and team, then tap Join room.');
 };
 $('unjoin').onclick = () => { invitee = null; $('code').value = ''; taken = []; history.replaceState(null, '', '/'); renderPicks(); homeMode(); };
-function seated(r) { if (!r.ok) return; me = r.me; invitee = null; store.set('seat', { code: r.code, token: r.token }); history.replaceState(null, '', '/?room=' + r.code); if (S) render(); }
+function seated(r) { if (!r.ok) return; me = r.me; invitee = null; store.set('seat', { code: r.code, token: r.token }); remember({ code: r.code, token: r.token }); history.replaceState(null, '', '/?room=' + r.code); if (S) render(); }
 $('create').onclick = async () => { if (ready()) seated(await send('create', { name: $('name').value, team })); };
 $('join').onclick = async () => {
   if ($('code').value.trim().length !== 4) return toast('Type the 4-letter room code.');
@@ -303,18 +313,19 @@ $('join').onclick = async () => {
 };
 function goHome() {
   S = null; me = null; prev = null; revealed = false; store.set('seat', null); endFx();
-  invitee = null; roomsSeen = '';
+  invitee = null; roomsSeen = mineSeen = '';
   history.replaceState(null, '', '/'); $('code').value = ''; taken = []; renderPicks(); homeMode(); show('home'); loadRooms();
 }
 function homeMode() {
   // Arriving by invite link: joining is the only thing to do.
   const invited = !!invitee || !!new URLSearchParams(location.search).get('room');
   $('newBox').hidden = $('roomsBox').hidden = invited;
+  $('mineBox').hidden = invited || !$('mine').children.length;
   $('joining').hidden = !invited; $('joinWho').textContent = invitee ? `Joining ${invitee}'s room` : 'Joining by invite';
   $('codeLabel').textContent = invited ? 'Room code' : 'Have a room code?';
   $('join').classList.toggle('main', invited);
 }
-document.querySelectorAll('.leave').forEach((b) => { b.onclick = async () => { await send('leave'); goHome(); }; });
+document.querySelectorAll('.leave').forEach((b) => { b.onclick = async () => { const { code } = S; await send('leave'); forget(code); goHome(); }; });
 
 /* ---------- lobby ---------- */
 async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
@@ -482,17 +493,17 @@ function render() {
   else { $('again').hidden = S.host !== me; $('againWait').hidden = S.host === me; }
 }
 socket.on('state', (s) => { prev = S; S = s; skew = s.now - Date.now(); render(); });
-socket.on('removed', () => { goHome(); toast('The host removed your team.'); setTimeout(() => socket.connect(), 300); });
+socket.on('removed', () => { if (S) forget(S.code); goHome(); toast('The host removed your team.'); setTimeout(() => socket.connect(), 300); });
 socket.on('disconnect', () => { $('net').hidden = false; });
 socket.on('connect_error', () => { $('net').hidden = false; });
 socket.on('connect', async () => {
   $('net').hidden = true;
-  const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase(), back = store.get('back');
-  // Opening the invite link of an auction you stepped out of also returns you to your team.
-  const seat = store.get('seat') || (back && room === back.code ? back : null);
+  const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  // An invite link to a room you already have a team in returns you to that team.
+  const seat = room ? seats().find((x) => x.code === room) || store.get('seat') : store.get('seat');
   if (seat && (!room || room === seat.code)) {
     const r = await new Promise((res) => socket.timeout(6000).emit('rejoin', seat, (e, r) => res(e ? { ok: false, lost: true } : r)));
-    if (r.ok) { if (back?.code === r.code) store.set('back', null); return seated(r); }
+    if (r.ok) return seated(r);
     if (r.lost) { socket.disconnect().connect(); return; }
     store.set('seat', null);
     if (me) { goHome(); return toast('That room has closed.'); }

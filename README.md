@@ -53,7 +53,7 @@ Highest score wins. A tie goes to the team with more money left. If that is leve
 
 ## Open rooms and settings
 
-Rooms waiting to start appear under **Open rooms** on the home screen, so anyone with the site link can join. The host can hide a room with **Who can find this room** in its settings. A room leaves the list when it starts or fills up.
+The home screen lists **Your rooms** (every room this phone has a team in) and **Open rooms** (every other room with a free team, waiting or already bidding). Anyone with the site link can join an open room, and someone who joins late gets a full purse. The host can hide a room with **Who can find this room** before the start.
 
 Every new room starts with the defaults in `DEFAULTS` (`game.js`): 10 second timer, full auction, ₹100 Cr purse, squads of 15, listed.
 
@@ -78,7 +78,7 @@ Ratings and base prices are estimates made up for game balance, not official fig
 
 - Rooms are kept in memory. Restarting or redeploying the server ends any auction in progress.
 - Run one server instance only. Several would each have their own rooms.
-- **Home** during an auction keeps your team. The home screen shows **Return** while that auction exists.
+- **Home** keeps your team in that room; **Leave room** gives it up. Empty rooms are deleted after 30 minutes.
 - Before redeploying, open `/healthz` and check `live` is 0.
 - A dropped phone rejoins its own team automatically. If nobody is connected, the auction pauses.
 - `npm test` runs the rules and full bot-only auctions.
