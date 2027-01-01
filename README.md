@@ -57,6 +57,10 @@ The home screen lists **Your rooms** (every room this phone has a team in) and *
 
 Every new room starts with the defaults in `DEFAULTS` (`game.js`): 10 second timer, full auction, ₹100 Cr purse, squads of 15, listed.
 
+## Invites and the link preview
+
+Invites work from the waiting room and, until all 10 teams are taken, during bidding. The card WhatsApp shows for the link comes from the `og:` tags in `public/index.html` and `public/preview.png`. If the site moves to a new address, update the image address there.
+
 ## Player stats
 
 `stats.js` holds IPL career figures from 2008 to the 2026 final, computed from [Cricsheet](https://cricsheet.org) ball-by-ball data (Open Data Commons Attribution License). They do not update by themselves. Matches abandoned without a ball bowled are not counted.

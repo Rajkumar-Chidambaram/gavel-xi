@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0d2b24">
 <title>Gavel XI: cricket auction with friends</title>
 <meta name="description" content="Bid for cricketers live with your friends. Best XI wins.">
+<!-- Link preview in WhatsApp and other chats. These must be full addresses: change them if the site moves. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gavel XI: cricket auction with friends">
+<meta property="og:description" content="Pick a team, bid live on your phone, and the best XI wins. Free, no sign-up.">
+<meta property="og:image" content="https://gavel-xi.onrender.com/preview.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23c8322b'/><path d='M12 2q6 14 0 28M20 2q-6 14 0 28' stroke='%23fff' stroke-width='1.6' fill='none' stroke-dasharray='2 2'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +39,9 @@ h2{font-size:26px;margin:28px 0 12px}
 .muted{color:var(--dim)} .small{font-size:14px}
 .btn{display:block;width:100%;min-height:52px;padding:12px 18px;border-radius:10px;font-weight:700;background:var(--felt3);text-align:center}
 .btn.main{background:var(--ball)} .btn.main:active{background:var(--ball2)}
+.btn.wa{background:#0b7a4b} .btn.wa:active{background:#086039}
+#inv{margin:auto;width:calc(100% - 32px);max-width:420px;border:1px solid var(--line);border-radius:14px;background:var(--felt2);color:inherit;padding:20px}
+#inv::backdrop{background:rgba(0,0,0,.6)}
 .btn:disabled{opacity:.45;cursor:default}
 .row{display:flex;gap:10px} .row>*{flex:1}
 label{display:block;font-weight:600;margin:20px 0 8px}
@@ -141,7 +151,8 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
   <button class="x home" style="margin-left:-6px;padding:0 6px">Home</button>
   <p class="muted">Room code</p>
   <div class="num code" id="lcode"></div>
-  <div class="row"><button class="btn main" id="invite">Invite friends</button><button class="btn" id="copy">Copy link</button></div>
+  <button class="btn wa" data-send="wa">Invite on WhatsApp</button>
+  <div class="row" style="margin-top:10px"><button class="btn" data-send="copy">Copy link</button><button class="btn" data-send="more">Other apps</button></div>
   <h2>Teams <span id="lcount"></span></h2>
   <ul class="list" id="lteams"></ul>
   <div id="hostBox">
@@ -168,7 +179,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 </div></main>
 
 <main id="live" hidden><div class="wrap">
-  <div class="top"><button class="x home">Home</button><span id="tcode"></span><span id="tleft"></span></div>
+  <div class="top"><button class="x home">Home</button><button class="x" id="tcode"></button><span id="tleft"></span></div>
   <section class="lot" aria-live="off">
     <div class="in">
       <div class="meta"><span id="lotNo"></span><span id="lotOs"></span></div>
@@ -196,12 +207,20 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 
 <main id="done" hidden><div class="wrap" style="padding-top:0">
   <section class="champ" id="champ"></section>
-  <div class="row" style="margin-top:16px"><button class="btn main" id="share">Share result</button><button class="btn" id="again">Play again</button></div>
+  <button class="btn wa" data-result="wa" style="margin-top:16px">Share result on WhatsApp</button>
+  <div class="row" style="margin-top:10px"><button class="btn" data-result="copy">Copy result</button><button class="btn" data-result="more">Other apps</button></div>
+  <button class="btn main" id="again" style="margin-top:10px">Play again</button>
   <p class="muted small" id="againWait" style="margin-top:10px">The host can start another round.</p>
   <h2>Final standings</h2><div id="table"></div>
   <h2>Deals of the night</h2><ul class="list" id="deals"></ul>
   <button class="x leave" style="margin-top:20px">Leave room</button>
 </div></main>
+<dialog id="inv" aria-labelledby="invT"><h2 id="invT" style="margin-top:0"></h2>
+  <p class="muted" style="margin-bottom:16px">Friends can still join and take a free team. They start with a full purse.</p>
+  <button class="btn wa" data-send="wa">Invite on WhatsApp</button>
+  <div class="row" style="margin-top:10px"><button class="btn" data-send="copy">Copy link</button><button class="btn" data-send="more">Other apps</button></div>
+  <button class="btn" id="invX" style="margin-top:10px;background:none">Back to bidding</button>
+</dialog>
 <div id="drum" hidden>And the winner is…</div>
 <canvas id="fx" hidden></canvas>
 
@@ -229,7 +248,7 @@ function send(ev, data = {}) {
 const onCol = (hex) => { const n = parseInt(hex.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) > 125 ? '#12231e' : '#fff'; };
 const mine = () => S.teams.find((t) => t.key === me);
 const byKey = (k) => S.teams.find((t) => t.key === k);
-function show(id) { for (const s of ['home', 'lobby', 'live', 'done']) $(s).hidden = s !== id; if (show.at !== id) { scrollTo(0, 0); show.at = id; } }
+function show(id) { for (const s of ['home', 'lobby', 'live', 'done']) $(s).hidden = s !== id; if (show.at !== id) { if ($('inv').open) $('inv').close(); scrollTo(0, 0); show.at = id; } }
 const inviteUrl = () => `${location.origin}/?room=${S.code}`;
 
 /* ---------- home ---------- */
@@ -329,12 +348,20 @@ document.querySelectorAll('.leave').forEach((b) => { b.onclick = async () => { c
 
 /* ---------- lobby ---------- */
 async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
-async function share(text, url) {
-  if (navigator.share) { try { await navigator.share(url ? { text, url } : { text }); } catch {} return; }
-  open('https://wa.me/?text=' + encodeURIComponent(url ? `${text} ${url}` : text), '_blank', 'noopener');
+/** how: wa = straight to WhatsApp, copy = clipboard, more = the phone's own share menu. */
+function sendText(how, text, copyText, copied) {
+  if (how === 'wa') return void open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  if (how === 'copy') return copy(copyText, copied);
+  navigator.share({ text }).catch(() => {}); // rejected only when the person closes the menu
 }
-$('invite').onclick = () => share(`Join my cricket auction on Gavel XI. Room code ${S.code}:`, inviteUrl());
-$('copy').onclick = () => copy(inviteUrl(), 'Link copied');
+document.querySelectorAll('[data-send]').forEach((b) => { b.onclick = () => {
+  const when = S.status === 'live' ? 'The auction has started, but you can still grab a team.' : 'Pick your team before the bidding starts.';
+  sendText(b.dataset.send, `Join my cricket auction on Gavel XI! Room ${S.code}. ${when}\n${inviteUrl()}`, inviteUrl(), 'Link copied');
+  if ($('inv').open) $('inv').close();
+}; });
+if (!navigator.share) document.querySelectorAll('[data-send=more],[data-result=more]').forEach((b) => { b.hidden = true; });
+$('tcode').onclick = () => { $('invT').textContent = `Invite to room ${S.code}`; $('inv').showModal(); };
+$('invX').onclick = () => $('inv').close();
 $('bot').onclick = () => send('addBot');
 $('start').onclick = () => send('start');
 document.querySelectorAll('select[data-k]').forEach((s) => { s.onchange = () => send('settings', { [s.dataset.k]: typeof DEF[s.dataset.k] === 'number' ? Number(s.value) : s.value === 'true' ? true : s.value === 'false' ? false : s.value }); });
@@ -403,7 +430,7 @@ function statsHtml(p) {
 }
 function renderLive() {
   const L = S.lot, p = P[L.id], t = mine(), host = S.host === me;
-  $('tcode').textContent = `Room ${S.code}`;
+  $('tcode').textContent = S.teams.length < 10 ? `Invite to ${S.code}` : `Room ${S.code}`; $('tcode').disabled = S.teams.length >= 10;
   $('tleft').textContent = (S.round === 2 ? 'Unsold players again, ' : '') + `${S.left} still to come`;
   $('lotNo').textContent = `Lot ${S.lotNo}`; $('lotOs').textContent = p.os ? 'Overseas' : 'Indian';
   $('lotName').textContent = p.name; $('lotRole').textContent = ROLE[p.role]; $('lotRating').textContent = p.rating; $('lotBase').textContent = cr(p.base); $('stats').innerHTML = statsHtml(p);
@@ -458,11 +485,12 @@ function renderDone() {
   const deal = (label, d) => d ? `<li style="--c:${T[d.team].color}"><i class="dot"></i><span class="grow"><b>${esc(P[d.id].name)}</b><span class="muted small">${label}, ${esc(T[d.team].name)}</span></span><span class="right">${cr(d.price)}</span></li>` : '';
   $('deals').innerHTML = deal('Most expensive', R.costliest) + deal('Best bargain', R.bargain) || '<li class="muted">No sales</li>';
 }
-$('share').onclick = () => {
+document.querySelectorAll('[data-result]').forEach((b) => { b.onclick = () => {
   const R = S.results;
   const head = R.winners.length ? `${R.winners.map((k) => `${T[k].name} (${byKey(k).owner})`).join(' and ')} won our Gavel XI auction!` : 'Our Gavel XI auction ended with no winner.';
-  share([head, ...R.table.map((r) => `${r.rank}. ${T[r.team].name} (${byKey(r.team).owner}): ${r.score}`)].join('\n'));
-};
+  const text = [head, '', ...R.table.map((r) => `${r.rank}. ${T[r.team].name} (${byKey(r.team).owner}): ${r.score}`), '', `Play: ${location.origin}`].join('\n');
+  sendText(b.dataset.result, text, text, 'Result copied');
+}; });
 $('again').onclick = () => send('again');
 let fxId = 0;
 function endFx() { cancelAnimationFrame(fxId); clearTimeout(reveal.t); $('fx').hidden = true; $('drum').hidden = true; }
