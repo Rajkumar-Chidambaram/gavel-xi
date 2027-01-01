@@ -51,11 +51,23 @@ Each team's score is the total rating of its best XI, worked out automatically:
 
 Highest score wins. A tie goes to the team with more money left. If that is level too, they are joint winners. The same screen appears if the host ends the auction early.
 
+## Open rooms and settings
+
+Rooms waiting to start appear under **Open rooms** on the home screen, so anyone with the site link can join. The host can hide a room with **Who can find this room** in its settings. A room leaves the list when it starts or fills up.
+
+Every new room starts with the defaults in `DEFAULTS` (`game.js`): 10 second timer, full auction, ₹100 Cr purse, squads of 15, listed.
+
+## Player stats
+
+`stats.js` holds IPL career figures from 2008 to the 2026 final, computed from [Cricsheet](https://cricsheet.org) ball-by-ball data (Open Data Commons Attribution License). They do not update by themselves. Matches abandoned without a ball bowled are not counted.
+
 ## Change things
 
 | What | Where |
 | --- | --- |
 | Players, base prices, ratings | `players.js` |
+| Default room settings | `DEFAULTS` in `game.js` |
+| Player stats | `stats.js` |
 | Team names and colours | `TEAMS` in `game.js` |
 | Bid increments | `increment()` in `game.js` |
 | XI rules | `bestXI()` in `game.js` |

@@ -1,4 +1,5 @@
 'use strict';
+const STATS = require('./stats');
 /**
  * Player pool. Edit freely: this is the only file you need to touch to change
  * names, base prices or ratings.
@@ -163,7 +164,8 @@ const PLAYERS = RAW.map(([name, role, os, base, rating], id) => {
   if (!Number.isInteger(base) || base < 30 || base % 5) throw new Error(`players.js: base price for ${name} must be 30+ and a multiple of 5`);
   if (!(rating > 0 && rating <= 100)) throw new Error(`players.js: bad rating for ${name}`);
   seen.add(name);
-  return { id, name, role, os: !!os, base, rating };
+  // Players you add yourself simply show no stats until stats.js has a line for them.
+  return { id, name, role, os: !!os, base, rating, stats: STATS[name] || null };
 });
 
 module.exports = { PLAYERS };

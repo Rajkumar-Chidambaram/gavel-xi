@@ -21,12 +21,13 @@ const TEAMS = {
   luc: { name: 'Lucknow Nawabs', color: '#2fb893' },
 };
 
-const DEFAULTS = { timer: 10, squadMax: 15, purse: 10000, pool: 'full' };
+const DEFAULTS = { timer: 10, squadMax: 15, purse: 10000, pool: 'full', listed: true };
 const ALLOWED = {
   timer: [5, 10, 15, 20],
   squadMax: [11, 15, 18],
   purse: [8000, 10000, 12000],
   pool: ['quick', 'full'],
+  listed: [true, false], // show the room in the open rooms list
 };
 
 function shuffle(a) {
@@ -412,7 +413,17 @@ class Room {
     };
   }
 
+  /** One line for the open rooms list, or null if strangers should not see this room. */
+  listing() {
+    if (this.status !== 'lobby' || !this.settings.listed) return null;
+    if (this.teams.size >= Object.keys(TEAMS).length || !this.humans().some((t) => t.connected)) return null;
+    return {
+      code: this.code, host: this.teams.get(this.host)?.owner || 'Someone',
+      taken: [...this.teams.keys()], timer: this.settings.timer, pool: this.settings.pool,
+    };
+  }
+
   destroy() { this.disarm(); this.clearBots(); }
 }
 
-module.exports = { Room, GameError, TEAMS, bestXI, increment };
+module.exports = { Room, GameError, TEAMS, DEFAULTS, bestXI, increment };

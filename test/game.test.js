@@ -2,7 +2,7 @@
 process.env.GAME_SPEED = '400';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Room, bestXI } = require('../game');
+const { Room, DEFAULTS, bestXI } = require('../game');
 const { PLAYERS } = require('../players');
 
 const pick = (role, n, os = false) => PLAYERS.filter((p) => p.role === role && p.os === os).slice(0, n).map((p) => p.id);
@@ -101,4 +101,26 @@ test('full bot auctions always end with a winner and valid books', async () => {
     assert.equal(new Set(sold).size, sold.length, 'no player sold twice');
     console.log(`${bots + 1} teams, ${pool}: ${r.lotNo} lots, squads ${[...r.teams.values()].map((t) => t.squad.length)}, scores ${r.results.table.map((x) => x.score)}`);
   }
+});
+
+test('new rooms use the defaults and list themselves until hidden, started or full', () => {
+  const r = new Room('LIST', () => {});
+  r.setConnected(r.addTeam('mum', 'Asha').key, true);
+  assert.deepEqual(r.settings, DEFAULTS);
+  assert.equal(r.listing().host, 'Asha');
+  r.updateSettings({ listed: false });
+  assert.equal(r.listing(), null);
+  r.updateSettings({ listed: true, timer: 7 });
+  assert.equal(r.settings.timer, 10, 'values outside the allowed list are ignored');
+  r.setConnected('mum', false);
+  assert.equal(r.listing(), null, 'an abandoned room is not offered');
+  r.setConnected('mum', true);
+  r.addBot();
+  r.start();
+  assert.equal(r.listing(), null);
+  r.destroy();
+});
+
+test('every player has IPL stats', () => {
+  for (const p of PLAYERS) assert.ok(p.stats && p.stats.m > 0, p.name);
 });

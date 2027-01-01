@@ -4,7 +4,7 @@ const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
-const { Room, GameError, TEAMS } = require('./game');
+const { Room, GameError, TEAMS, DEFAULTS } = require('./game');
 const { PLAYERS } = require('./players');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -17,7 +17,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
-app.get('/api/data', (_req, res) => res.json({ players: PLAYERS, teams: TEAMS }));
+app.get('/api/data', (_req, res) => res.json({ players: PLAYERS, teams: TEAMS, defaults: DEFAULTS }));
 
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1e4, pingInterval: 10000, pingTimeout: 8000 });
@@ -97,6 +97,11 @@ io.on('connection', (socket) => {
     const r = findRoom(code);
     return { code: r.code, status: r.status, taken: [...r.teams.keys()] };
   });
+
+  on('rooms', () => ({
+    // Newest first, and capped so the list stays readable on a phone.
+    rooms: [...rooms.values()].reverse().map((r) => r.listing()).filter(Boolean).slice(0, 20),
+  }));
 
   on('create', ({ name, team }) => {
     const owner = cleanName(name);

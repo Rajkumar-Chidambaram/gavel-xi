@@ -46,7 +46,13 @@ input::placeholder{color:var(--dim)}
 .pick[aria-pressed=true]{border-color:var(--c);background:var(--felt3)}
 .pick:disabled{opacity:.35;text-decoration:line-through}
 
+#rooms li{padding:10px 0} #rooms .btn{width:auto;min-height:44px;padding:8px 18px}
+.joining{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--felt3);border-radius:10px;padding:8px 8px 8px 14px;margin-top:20px}
+
 /* lobby */
+#setBox{margin-top:20px;border-top:1px solid var(--line)}
+#setBox summary::after{content:"Change";color:var(--dim);font-size:14px;text-decoration:underline}
+#setBox[open] summary::after{content:"Close"}
 .code{font-size:84px;letter-spacing:.06em;margin:4px 0 12px}
 .list{list-style:none;padding:0}
 .list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -62,7 +68,11 @@ input::placeholder{color:var(--dim)}
 .lot .meta{display:flex;justify-content:space-between;font-weight:600;font-size:14px;color:var(--ink2)}
 .lot h2{font-size:clamp(40px,12.5vw,58px);margin:10px 0 12px;overflow-wrap:anywhere}
 .lot .facts{display:flex;gap:18px;font-size:14px;color:var(--ink2)}
-.lot .facts b{display:block;font:900 26px/1 var(--disp);color:var(--ink)}
+.lot .facts b{display:block;white-space:nowrap;font:900 26px/1 var(--disp);color:var(--ink)}
+.stats{padding:12px 18px 14px}
+.stats dl{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 10px}
+.stats div{display:flex;flex-direction:column-reverse} .stats dt{font-size:13px;color:var(--ink2)} .stats dd{margin:0;font:700 22px/1.1 var(--disp)}
+.stats p{font-size:14px;color:var(--ink2);margin-top:8px}
 .clock{height:10px;background:#d5ddd6}
 .clock i{display:block;height:100%;width:100%;background:var(--ink);transform-origin:left}
 .clock.hot i{background:var(--ball)}
@@ -88,6 +98,12 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 .sq .bench{color:var(--dim)}
 .hosttools{margin-top:24px}
 
+@media (max-height:700px){
+  #live .wrap{padding-top:4px} .lot .in{padding:10px 16px 12px} .lot h2{font-size:clamp(32px,10vw,40px);margin:6px 0 8px}
+  .bidline{min-height:0;padding:8px 16px} .bidline .num,.bidline .secs{font-size:38px} .stats{padding:10px 16px 12px} .stats p{margin-top:6px}
+  .purse{margin-bottom:6px} #bid{min-height:54px} .bar{padding-top:8px}
+}
+
 /* results */
 #drum{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--felt);z-index:5;font:900 clamp(44px,13vw,80px)/1 var(--disp);padding:20px}
 .champ{margin:0 -16px;padding:34px 20px 30px;background:var(--c);color:var(--on);text-align:center}
@@ -108,6 +124,8 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
 <main id="home" hidden><div class="wrap">
   <h1>Gavel XI</h1>
   <p class="muted" id="intro">Bid for cricketers live with your friends. When the hammer falls on the last lot, the best XI wins.</p>
+  <section id="roomsBox"><h2>Open rooms</h2><ul class="list" id="rooms"><li class="muted">Looking for rooms…</li></ul></section>
+  <div class="joining" id="joining" hidden><b id="joinWho"></b><button class="x" id="unjoin">Cancel</button></div>
   <label for="name">Your name</label>
   <input id="name" maxlength="16" autocomplete="nickname" placeholder="What friends call you">
   <label id="pickLabel">Your team</label>
@@ -115,7 +133,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
   <div id="newBox" style="margin-top:24px"><button class="btn main" id="create">Create a room</button></div>
   <label for="code" id="codeLabel">Have a room code?</label>
   <div class="row"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"><button class="btn" id="join">Join room</button></div>
-  <p class="muted small" style="margin-top:28px">Fan-made game for friends. Not linked to any league, board or team. Ratings and prices are made up for play. No real money.</p>
+  <p class="muted small" style="margin-top:28px">Fan-made game for friends. Not linked to any league, board or team. Ratings and prices are made up for play. No real money. IPL stats up to the 2026 final, from <a href="https://cricsheet.org" target="_blank" rel="noopener" style="color:inherit">Cricsheet</a>.</p>
 </div></main>
 
 <main id="lobby" hidden><div class="wrap">
@@ -126,7 +144,7 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
   <ul class="list" id="lteams"></ul>
   <div id="hostBox">
     <button class="btn" id="bot" style="margin-top:14px">Add a bot</button>
-    <h2>Settings</h2>
+    <details id="setBox"><summary><span class="grow"><b id="setName"></b><span class="muted small" id="setSum"></span></span></summary>
     <div class="row">
       <div><label for="s-timer" style="margin-top:0">Bid timer</label><select id="s-timer" data-k="timer"><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option></select></div>
       <div><label for="s-pool" style="margin-top:0">Auction length</label><select id="s-pool" data-k="pool"><option value="quick">Quick</option><option value="full">Full</option></select></div>
@@ -135,6 +153,9 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
       <div><label for="s-purse">Purse</label><select id="s-purse" data-k="purse"><option value="8000">₹80 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></div>
       <div><label for="s-squadMax">Max squad</label><select id="s-squadMax" data-k="squadMax"><option value="11">11</option><option value="15">15</option><option value="18">18</option></select></div>
     </div>
+    <label for="s-listed">Who can find this room</label><select id="s-listed" data-k="listed"><option value="true">Anyone, in the open rooms list</option><option value="false">Only people with the code or link</option></select>
+    <button class="btn" id="reset" style="margin:16px 0">Reset to default</button>
+    </details>
     <button class="btn main" id="start" style="margin-top:24px">Start the auction</button>
   </div>
   <p id="waitBox" class="muted" style="margin-top:20px">Waiting for the host to start.</p>
@@ -150,11 +171,12 @@ summary::-webkit-details-marker{display:none} summary .grow{flex:1;min-width:0} 
     <div class="in">
       <div class="meta"><span id="lotNo"></span><span id="lotOs"></span></div>
       <h2 id="lotName"></h2>
-      <div class="facts"><span>Role<b id="lotRole"></b></span><span>Rating<b id="lotRating"></b></span><span>Base price<b id="lotBase"></b></span></div>
+      <div class="facts"><span>Role<b id="lotRole"></b></span><span>Rating<b id="lotRating"></b></span><span>Base<b id="lotBase"></b></span></div>
     </div>
     <div class="stamp" id="stamp" hidden></div>
     <div class="clock" id="clock"><i></i></div>
     <div class="bidline" id="bidline"><div><div class="who" id="who"></div><div class="num" id="amt"></div></div><div class="num secs" id="secs"></div></div>
+    <div class="stats" id="stats"></div>
   </section>
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="teams" aria-selected="true">Standings</button>
@@ -192,7 +214,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('gavel-' + k)); } catch { return null; } },
   set(k, v) { try { v === null ? localStorage.removeItem('gavel-' + k) : localStorage.setItem('gavel-' + k, JSON.stringify(v)); } catch {} },
 };
-let P = [], T = {}, S = null, me = null, team = null, taken = [], tab = 'teams', skew = 0, prev = null, revealed = false;
+let P = [], T = {}, DEF = {}, invitee = null, roomsSeen = '', S = null, me = null, team = null, taken = [], tab = 'teams', skew = 0, prev = null, revealed = false;
 const socket = io({ autoConnect: false });
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
@@ -228,7 +250,27 @@ function ready() {
   store.set('name', $('name').value.trim());
   return true;
 }
-function seated(r) { if (!r.ok) return; me = r.me; store.set('seat', { code: r.code, token: r.token }); history.replaceState(null, '', '/?room=' + r.code); if (S) render(); }
+/* Open rooms: refreshed while the home screen is showing. */
+async function loadRooms() {
+  if (me || $('home').hidden || document.hidden || !socket.connected) return;
+  const r = await new Promise((res) => socket.timeout(5000).emit('rooms', {}, (e, x) => res(e ? { ok: false } : x)));
+  const seen = JSON.stringify(r.rooms);
+  if (!r.ok || seen === roomsSeen) return; // leave the buttons alone unless something changed
+  roomsSeen = seen;
+  $('rooms').innerHTML = r.rooms.map((x) => `<li><span class="grow"><b>${esc(x.host)}'s room</b><span class="muted small">${x.taken.length} of 10 teams · ${x.timer} sec timer · ${x.pool === 'quick' ? 'Quick' : 'Full'}</span></span><button class="btn" data-code="${x.code}" data-host="${esc(x.host)}" aria-label="Join ${esc(x.host)}'s room">Join</button></li>`).join('')
+    || '<li class="muted">No rooms open right now. Create one and your friends will see it here.</li>';
+}
+setInterval(loadRooms, 4000);
+$('rooms').onclick = async (e) => {
+  const b = e.target.closest('[data-code]'); if (!b) return;
+  invitee = b.dataset.host; $('code').value = b.dataset.code; homeMode(); await peek();
+  // Name and a free team already chosen: go straight in. Otherwise ask for what is missing.
+  if ($('name').value.trim() && team) return $('join').click();
+  $('joining').scrollIntoView({ block: 'start' });
+  toast($('name').value.trim() ? 'Pick a team, then tap Join room.' : 'Add your name and team, then tap Join room.');
+};
+$('unjoin').onclick = () => { invitee = null; $('code').value = ''; taken = []; history.replaceState(null, '', '/'); renderPicks(); homeMode(); };
+function seated(r) { if (!r.ok) return; me = r.me; invitee = null; store.set('seat', { code: r.code, token: r.token }); history.replaceState(null, '', '/?room=' + r.code); if (S) render(); }
 $('create').onclick = async () => { if (ready()) seated(await send('create', { name: $('name').value, team })); };
 $('join').onclick = async () => {
   if ($('code').value.trim().length !== 4) return toast('Type the 4-letter room code.');
@@ -236,12 +278,14 @@ $('join').onclick = async () => {
 };
 function goHome() {
   S = null; me = null; prev = null; revealed = false; store.set('seat', null); endFx();
-  history.replaceState(null, '', '/'); $('code').value = ''; taken = []; renderPicks(); homeMode(); show('home');
+  invitee = null; roomsSeen = '';
+  history.replaceState(null, '', '/'); $('code').value = ''; taken = []; renderPicks(); homeMode(); show('home'); loadRooms();
 }
 function homeMode() {
   // Arriving by invite link: joining is the only thing to do.
-  const invited = !!new URLSearchParams(location.search).get('room');
-  $('newBox').hidden = invited;
+  const invited = !!invitee || !!new URLSearchParams(location.search).get('room');
+  $('newBox').hidden = $('roomsBox').hidden = invited;
+  $('joining').hidden = !invited; $('joinWho').textContent = invitee ? `Joining ${invitee}'s room` : 'Joining by invite';
   $('codeLabel').textContent = invited ? 'Room code' : 'Have a room code?';
   $('join').classList.toggle('main', invited);
 }
@@ -257,7 +301,8 @@ $('invite').onclick = () => share(`Join my cricket auction on Gavel XI. Room cod
 $('copy').onclick = () => copy(inviteUrl(), 'Link copied');
 $('bot').onclick = () => send('addBot');
 $('start').onclick = () => send('start');
-document.querySelectorAll('select[data-k]').forEach((s) => { s.onchange = () => send('settings', { [s.dataset.k]: s.dataset.k === 'pool' ? s.value : Number(s.value) }); });
+document.querySelectorAll('select[data-k]').forEach((s) => { s.onchange = () => send('settings', { [s.dataset.k]: typeof DEF[s.dataset.k] === 'number' ? Number(s.value) : s.value === 'true' ? true : s.value === 'false' ? false : s.value }); });
+$('reset').onclick = () => send('settings', DEF);
 $('lteams').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) send('remove', { team: b.dataset.rm }); };
 function renderLobby() {
   const host = S.host === me;
@@ -267,7 +312,10 @@ function renderLobby() {
   $('hostBox').hidden = !host; $('waitBox').hidden = host;
   $('start').disabled = S.teams.length < 2;
   $('start').textContent = S.teams.length < 2 ? 'Need 2 teams to start' : 'Start the auction';
-  document.querySelectorAll('select[data-k]').forEach((s) => { s.value = S.settings[s.dataset.k]; });
+  document.querySelectorAll('select[data-k]').forEach((s) => { s.value = String(S.settings[s.dataset.k]); });
+  const C = S.settings, std = Object.keys(DEF).every((k) => C[k] === DEF[k]);
+  $('setName').textContent = std ? 'Default settings' : 'Custom settings'; $('reset').disabled = std;
+  $('setSum').textContent = `${C.timer} sec timer, ${C.pool === 'quick' ? 'quick' : 'full'} auction, ${cr(C.purse)} purse, squads of ${C.squadMax}${C.listed ? '' : ', hidden room'}`;
 }
 
 /* ---------- auction ---------- */
@@ -305,12 +353,24 @@ function renderPanel() {
     el.innerHTML = `<ul class="list">${S.log.map((l) => `<li style="--c:${l.team ? T[l.team].color : '#53655e'}"><i class="dot"></i><span class="grow"><b>${esc(P[l.id].name)}</b><span class="muted small">${l.team ? esc(T[l.team].name) : 'Unsold'}</span></span><span class="right">${l.team ? cr(l.price) : ''}</span></li>`).join('') || '<li class="muted">Nobody sold yet</li>'}</ul>`;
   }
 }
+const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function statsHtml(p) {
+  const s = p.stats;
+  if (!s || !s.m) return '<p>No IPL stats for this player.</p>';
+  const v = (x) => x ?? '–', bat = [['Runs', s.runs], ['Average', v(s.avg)], ['Strike rate', v(s.sr)]], bowl = [['Wickets', s.w], ['Average', v(s.bavg)], ['Economy', v(s.econ)]];
+  const cells = p.role === 'BOWL' ? bowl : p.role === 'AR' ? [['Runs', s.runs], ['Strike rate', v(s.sr)], ['Wickets', s.w], ['Economy', v(s.econ)]] : bat;
+  if (p.role !== 'AR') cells.unshift(['Matches', s.m]);
+  const more = p.role === 'BOWL' ? (s.w ? `Best ${s.best}. ` : '') : p.role === 'AR' ? `${s.m === 1 ? '1 match' : s.m + ' matches'}, top score ${s.hs}${s.w ? `, best bowling ${s.best}` : ''}. `
+    : `Top score ${s.hs}, ${many(s.h, 'hundred')}, ${s.f === 1 ? '1 fifty' : s.f + ' fifties'}${p.role === 'WK' ? `, ${s.dis} catches and stumpings` : ''}. `;
+  const form = s.m26 ? `2026 season: ${[p.role !== 'BOWL' && many(s.r26, 'run'), (p.role === 'BOWL' || p.role === 'AR') && many(s.w26, 'wicket')].filter(Boolean).join(', ')} in ${s.m26 === 1 ? '1 match' : s.m26 + ' matches'}.` : `Last IPL season: ${s.last}.`;
+  return `<dl aria-label="IPL career">${cells.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl><p>${esc(more)}</p><p>${esc(form)}</p>`;
+}
 function renderLive() {
   const L = S.lot, p = P[L.id], t = mine(), host = S.host === me;
   $('tcode').textContent = `Room ${S.code}`;
   $('tleft').textContent = (S.round === 2 ? 'Unsold players again, ' : '') + `${S.left} still to come`;
   $('lotNo').textContent = `Lot ${S.lotNo}`; $('lotOs').textContent = p.os ? 'Overseas' : 'Indian';
-  $('lotName').textContent = p.name; $('lotRole').textContent = ROLE[p.role]; $('lotRating').textContent = p.rating; $('lotBase').textContent = cr(p.base);
+  $('lotName').textContent = p.name; $('lotRole').textContent = ROLE[p.role]; $('lotRating').textContent = p.rating; $('lotBase').textContent = cr(p.base); $('stats').innerHTML = statsHtml(p);
   $('stamp').hidden = L.state === 'open'; $('stamp').textContent = L.state === 'sold' ? 'SOLD' : 'UNSOLD';
   const bl = $('bidline');
   if (L.leader) { bl.style.setProperty('--c', T[L.leader].color); bl.style.setProperty('--on', onCol(T[L.leader].color)); } else { bl.style.removeProperty('--c'); bl.style.removeProperty('--on'); }
@@ -410,7 +470,7 @@ socket.on('connect', async () => {
     store.set('seat', null);
     if (me) { goHome(); return toast('That room has closed.'); }
   }
-  if (!me) { homeMode(); if (room) { $('code').value = room.slice(0, 4); peek(); } show('home'); }
+  if (!me) { homeMode(); if (room) { $('code').value = room.slice(0, 4); peek(); } show('home'); loadRooms(); }
 });
 // Keep the screen on, and reconnect at once when the phone is unlocked.
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
@@ -419,7 +479,7 @@ document.addEventListener('click', awake, { once: true });
 
 (async function boot() {
   try {
-    const d = await (await fetch('/api/data')).json(); P = d.players; T = d.teams;
+    const d = await (await fetch('/api/data')).json(); P = d.players; T = d.teams; DEF = d.defaults;
   } catch { $('net').hidden = false; $('net').textContent = 'Could not load the game. Retrying…'; return setTimeout(boot, 3000); }
   $('net').textContent = 'Reconnecting…';
   $('name').value = store.get('name') || ''; renderPicks(); socket.connect();
