@@ -19,7 +19,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (_req, res) => res.json({
   ok: true, rooms: rooms.size,
   // Auctions a restart would interrupt: check this is 0 before deploying.
-  live: [...rooms.values()].filter((r) => r.status === 'live' && r.humans().some((t) => t.connected)).length,
+  live: [...rooms.values()].filter((r) => r.status === 'live' && !r.paused).length,
 }));
 app.get('/api/data', (_req, res) => res.json({ players: PLAYERS, teams: TEAMS, defaults: DEFAULTS }));
 

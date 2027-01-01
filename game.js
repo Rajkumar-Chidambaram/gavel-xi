@@ -154,8 +154,9 @@ class Room {
     t.connected = on;
     if (!on) t.leftAt = Date.now();
     this.lastActive = Date.now();
-    const humansHere = this.humans().some((x) => x.connected);
-    if (!humansHere && this.status === 'live' && !this.paused) this.pause('auto');
+    // The auction carries on without you while anyone, bots included, is left to bid.
+    const biddersHere = [...this.teams.values()].some((x) => x.connected);
+    if (!biddersHere && this.status === 'live' && !this.paused) this.pause('auto');
     if (on && this.pausedBy === 'auto') this.resume();
     // Whoever made the room gets hosting back if they return before the start.
     if (on && this.status === 'lobby' && key === this.creator) this.host = key;

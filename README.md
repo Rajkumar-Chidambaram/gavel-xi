@@ -80,5 +80,5 @@ Ratings and base prices are estimates made up for game balance, not official fig
 - Run one server instance only. Several would each have their own rooms.
 - **Home** keeps your team in that room; **Leave room** gives it up. Empty rooms are deleted after 30 minutes.
 - Before redeploying, open `/healthz` and check `live` is 0.
-- A dropped phone rejoins its own team automatically. If nobody is connected, the auction pauses.
+- A dropped phone rejoins its own team automatically. The auction keeps running while anyone is left to bid, bots included. It pauses only when there are no bots and nobody is connected.
 - `npm test` runs the rules and full bot-only auctions.

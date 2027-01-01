@@ -139,3 +139,25 @@ test('stepping out mid-auction keeps the seat, moves the host and does not hold 
   assert.equal(r.teams.get('mum').purse, 10000);
   r.destroy();
 });
+
+test('the auction runs to a winner with only bots left, and pauses when nobody is left', async () => {
+  const r = new Room('AWAY', () => {});
+  r.setConnected(r.addTeam('mum', 'Asha').key, true);
+  r.addBot();
+  r.updateSettings({ pool: 'quick' });
+  r.start();
+  r.setConnected('mum', false);
+  r.stepOut('mum');
+  assert.equal(r.paused, false);
+  await until(() => r.status === 'done');
+  assert.equal(r.results.winners.length, 1);
+
+  const h = live();
+  h.setConnected('mum', false);
+  assert.equal(h.paused, false);
+  h.setConnected('che', false);
+  assert.equal(h.paused, true);
+  h.setConnected('che', true);
+  assert.equal(h.paused, false);
+  h.destroy();
+});
